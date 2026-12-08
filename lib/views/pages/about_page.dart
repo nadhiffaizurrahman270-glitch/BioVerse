@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:loading_animation_widget/loading_animation_widget.dart';
+import '../widgets/bio_logo.dart';
 
 
 class AboutPage extends StatefulWidget {
@@ -12,21 +12,6 @@ class AboutPage extends StatefulWidget {
 
 class _AboutPageState extends State<AboutPage> {
 
-  bool isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
-    });
-  }
-
   static const Color primaryColor = Color(0xFF166534);
   static const Color darkColor = Color(0xFF12372A);
   static const Color backgroundColor = Color(0xFFF0FDF4);
@@ -36,7 +21,7 @@ class _AboutPageState extends State<AboutPage> {
       'role': 'Lead Developer & Creator',
       'university': 'Universitas Negeri Surabaya',
       'bio': 'Mengembangkan arsitektur utama aplikasi dan merancang pengalaman interaktif di BioVerse.',
-      'imagePath': 'assets/image/NADIP DI TP.png',
+      'imagePath': 'assets/image/nadip.png',
       'github': 'https://github.com/nadhiffaizurrahman270-glitch',
       'initial': 'NF',
     },
@@ -45,7 +30,7 @@ class _AboutPageState extends State<AboutPage> {
       'role': 'UI/UX Designer',
       'university': 'Universitas Negeri Surabaya',
       'bio': 'Fokus pada riset pengguna, desain antarmuka, dan memastikan aplikasi nyaman digunakan.',
-      'imagePath': 'assets/image/dwi ajeng.jpeg',
+      'imagePath': 'assets/image/dwi_ajeng.jpeg',
       'github': 'https://github.com/devianti094-a11y',
       'initial': 'DA',
     },
@@ -54,7 +39,7 @@ class _AboutPageState extends State<AboutPage> {
       'role': 'Quality Control',
       'university': 'Universitas Negeri Surabaya',
       'bio': 'Menjaga kualitas, menekan angka defect, dan memastikan standar terbaik setiap harinya',
-      'imagePath': 'assets/image/Indasyifa Debian.jpeg',
+      'imagePath': 'assets/image/indasyifa.jpeg',
       'github': 'https://github.com/indasyifad',
       'initial': 'ID',
     },
@@ -98,17 +83,6 @@ class _AboutPageState extends State<AboutPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
-    return Scaffold(
-      backgroundColor: backgroundColor,
-      body: Center(
-        child: LoadingAnimationWidget.staggeredDotsWave(
-          color: primaryColor,
-          size: 60,
-        ),
-      ),
-    );
-  }
     return Scaffold(
       backgroundColor: backgroundColor,
 
@@ -170,21 +144,7 @@ class _AboutPageState extends State<AboutPage> {
 
             child: Column(
               children: [
-                Container(
-                  width: 75,
-                  height: 75,
-
-                  decoration: BoxDecoration(
-                    color: primaryColor,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-
-                  child: const Icon(
-                    Icons.biotech,
-                    color: Colors.white,
-                    size: 40,
-                  ),
-                ),
+                const BioLogo(size: 96),
 
                 const SizedBox(height: 25),
 
@@ -274,10 +234,10 @@ class _AboutPageState extends State<AboutPage> {
 
                   mainAxisSpacing: 20,
 
-                  childAspectRatio:
-                      constraints.maxWidth > 900
-                          ? 1.5
-                          : 2.2,
+                  // Tinggi tetap agar kartu tidak overflow di layar sempit.
+                  mainAxisExtent: constraints.maxWidth > 900
+                      ? 220
+                      : (constraints.maxWidth < 500 ? 215 : 170),
                 ),
 
                 itemCount: 3,

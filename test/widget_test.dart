@@ -1,30 +1,49 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:flutter_projek_1/main.dart';
+import 'package:flutter_projek_1/models/biology_topic.dart';
+import 'package:flutter_projek_1/models/user_profile.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const BioVerseApp());
+  group('BiologyTopic.fromJson', () {
+    test('membaca field bahasa Indonesia dari backend FastAPI', () {
+      final topic = BiologyTopic.fromJson({
+        'id': 1,
+        'judul': 'DNA & Genetics',
+        'deskripsi': 'Dasar genetika',
+        'kategori': 'Genetics',
+        'level': 'Beginner',
+        'konten': '# DNA',
+        'video_id': 'abc123',
+      });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      expect(topic.title, 'DNA & Genetics');
+      expect(topic.category, 'Genetics');
+      expect(topic.content, '# DNA');
+      expect(topic.videoId, 'abc123');
+    });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    test('memakai nilai bawaan jika field kosong', () {
+      final topic = BiologyTopic.fromJson({'id': 2});
+      expect(topic.title, isNotEmpty);
+      expect(topic.level, 'Beginner');
+    });
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  group('UserProfile.fromJson', () {
+    test('membaca alias nama/avatar dari /users/me', () {
+      final p = UserProfile.fromJson({
+        'id': 7,
+        'nama': 'Sari',
+        'email': 'sari@mail.com',
+        'avatar_index': 3,
+        'xp': 120,
+      });
+      expect(p.name, 'Sari');
+      expect(p.avatarIndex, 3);
+      expect(p.xp, 120);
+    });
+
+    test('nama kosong menjadi Explorer', () {
+      expect(UserProfile.fromJson({'name': '  '}).name, 'Explorer');
+    });
   });
 }

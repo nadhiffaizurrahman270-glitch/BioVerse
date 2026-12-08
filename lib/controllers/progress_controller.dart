@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../models/quiz_progress.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,6 +7,9 @@ class ProgressController {
   static const String _progressKey = 'bioverse_quiz_progress';
 
   static final Map<String, QuizProgress> _progressMap = {};
+
+  /// Naik setiap kali progres berubah; UI memakainya untuk refresh otomatis.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
   static Future<void>? _initFuture;
 
@@ -72,6 +76,7 @@ class ProgressController {
     }
 
     await prefs.setString(_progressKey, jsonEncode(data));
+    changes.value++;
   }
 
   static QuizProgress? getProgress(String topicTitle) {

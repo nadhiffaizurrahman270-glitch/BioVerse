@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/learning_stats.dart';
 
@@ -10,6 +11,9 @@ class LearningStatsController {
       'bioverse_completed_topics';
   static const String _lastStudyDateKey =
       'bioverse_last_study_date';
+
+  /// Naik setiap kali statistik berubah; UI memakainya untuk refresh otomatis.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
   static SharedPreferences? _prefs;
 
@@ -198,6 +202,8 @@ class LearningStatsController {
       _completedTopicsKey,
       _completedTopics.toList(),
     );
+
+    changes.value++;
   }
 
   // Memastikan data sudah dimuat.

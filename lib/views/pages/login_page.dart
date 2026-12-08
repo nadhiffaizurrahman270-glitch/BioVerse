@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../widgets/cell_background.dart';
-import 'dashboard_page.dart';
+import '../widgets/bio_logo.dart';
+import 'app_shell.dart';
 import 'signup_page.dart';
 import '../../services/auth_service.dart';
 import '../../services/google_button_stub.dart'
@@ -145,7 +146,7 @@ class _LoginPageState extends State<LoginPage> {
   void _goToDashboard() {
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(builder: (_) => const DashboardPage()),
+      MaterialPageRoute(builder: (_) => const AppShell()),
     );
   }
 
@@ -289,6 +290,11 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Kartu login menyesuaikan lebar layar (tidak lebih dari 420 px).
+    final cardWidth =
+        (MediaQuery.sizeOf(context).width - 40).clamp(0.0, 420.0).toDouble();
+    final cardPadding = cardWidth < 380 ? 22.0 : 32.0;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF0FDF4),
 
@@ -301,8 +307,8 @@ class _LoginPageState extends State<LoginPage> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: Container(
-                width: 420,
-                padding: const EdgeInsets.all(32),
+                width: cardWidth,
+                padding: EdgeInsets.all(cardPadding),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.96),
                   borderRadius: BorderRadius.circular(20),
@@ -317,20 +323,8 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  //Logo
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: primaryColor,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(
-                      Icons.biotech,
-                      color: Colors.white,
-                      size: 32,
-                    ),
-                  ),
+                  // Logo BioVerse
+                  const BioLogo(size: 76),
 
                   const SizedBox(height: 20),
                   const Text(
@@ -370,10 +364,16 @@ class _LoginPageState extends State<LoginPage> {
 
                   TextField(
                     controller: _emailController,
-                    keyboardType: TextInputType.text,
+                    // Keyboard Gmail/email: tombol @ dan .com tersedia.
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.email, AutofillHints.username],
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textCapitalization: TextCapitalization.none,
                     decoration: InputDecoration(
                       hintText: 'Enter your Email',
-                      prefixIcon: const Icon(Icons.person_outline),
+                      prefixIcon: const Icon(Icons.alternate_email_rounded),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -404,6 +404,8 @@ class _LoginPageState extends State<LoginPage> {
                     controller: _passwordController,
                     obscureText: _obscurePassword,
                     autofillHints: const [AutofillHints.password],
+                    keyboardType: TextInputType.visiblePassword,
+                    textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _isLoading ? null : _handleLogin(),
                     decoration: InputDecoration(
                       hintText: 'Enter your password',
@@ -526,7 +528,11 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                               ),
                             )
-                          : Center(child: buildGoogleWebButton()),
+                          : Center(
+                              child: buildGoogleWebButton(
+                                minimumWidth: cardWidth - cardPadding * 2,
+                              ),
+                            ),
                     )
                   else
                       SizedBox(
@@ -556,7 +562,7 @@ class _LoginPageState extends State<LoginPage> {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Image.asset(
-                                      'assets/image/LOGO GOOGLE.png',
+                                      'assets/image/google_logo.png',
                                       width: 22,
                                       height: 22,
                                     ),

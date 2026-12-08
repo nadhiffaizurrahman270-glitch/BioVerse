@@ -1,63 +1,95 @@
+import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_projek_1/controllers/learning_stats_controller.dart';
-import 'package:flutter_projek_1/controllers/progress_controller.dart';
-import 'package:flutter_projek_1/views/pages/home_page.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'controllers/bookmark_controller.dart';
+import 'controllers/learning_stats_controller.dart';
+import 'controllers/progress_controller.dart';
 import 'controllers/topic_controller.dart';
+import 'controllers/user_controller.dart';
+import 'services/auth_service.dart';
+import 'views/pages/app_shell.dart';
+import 'views/pages/home_page.dart';
+import 'views/pages/splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // File .env opsional agar GitHub Pages tidak menyebabkan
-  // aplikasi gagal dijalankan ketika file tidak tersedia.
-  try {
-    await dotenv.load(fileName: ".env");
-  } catch (e) {
-    debugPrint("File .env tidak tersedia: $e");
-  }
+  // Data lokal (progres, XP, bookmark) dimuat sebelum UI tampil.
+  await Future.wait([
+    ProgressController.init(),
+    LearningStatsController.init(),
+    BookmarkController.init(),
+  ]);
 
-  await ProgressController.init();
-  await LearningStatsController.init();
-
-  final prefs = await SharedPreferences.getInstance();
-  final String? token = prefs.getString('access_token');
-  final bool isLoggedIn = token != null && token.isNotEmpty;
+  // Token valid & belum kedaluwarsa -> langsung ke aplikasi, selain itu landing.
+  final loggedIn = await AuthService.isLoggedIn();
 
   runApp(
     MultiProvider(
       providers: [
-        Provider<ProgressController>(
-          create: (_) => ProgressController(),
-        ),
-        ChangeNotifierProvider(
-          create: (_) => TopicController(),
-        ),
+        ChangeNotifierProvider(create: (_) => TopicController()),
+        ChangeNotifierProvider(create: (_) => UserController()),
       ],
-      child: const BioVerseApp(),
+      child: BioVerseApp(isLoggedIn: loggedIn),
     ),
   );
 }
 
+/// Scroll yang halus di semua platform: memantul lembut, bisa di-drag dengan
+/// mouse/trackpad di web.
+class AppScrollBehavior extends MaterialScrollBehavior {
+  const AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+}
+
 class BioVerseApp extends StatelessWidget {
-  const BioVerseApp({super.key});
+  const BioVerseApp({super.key, required this.isLoggedIn});
+
+  final bool isLoggedIn;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      debugShowCheckedModeBanner: false,
       title: 'BioVerse',
+      debugShowCheckedModeBanner: false,
+      scrollBehavior: const AppScrollBehavior(),
       theme: ThemeData(
-        textTheme: GoogleFonts.poppinsTextTheme(),
-        scaffoldBackgroundColor: Colors.white,
         useMaterial3: true,
-        primarySwatch: Colors.blue,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF166534),
+          brightness: Brightness.light,
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF8FBF8),
+        // Transisi antarhalaman yang halus.
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: ZoomPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+            TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+            TargetPlatform.fuchsia: ZoomPageTransitionsBuilder(),
+          },
+        ),
       ),
-      home: const HomePage(),
+      // Splash beranimasi, lalu masuk ke landing / aplikasi.
+      home: SplashScreen(
+        next: (_) => isLoggedIn ? const AppShell() : const HomePage(),
+      ),
     );
   }
 }

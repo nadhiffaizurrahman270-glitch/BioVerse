@@ -1,6 +1,12 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 
+/// Latar belakang sel yang melayang.
+///
+/// Digambar dengan satu [CustomPainter] (bukan puluhan widget ber-BoxShadow
+/// yang dibangun ulang tiap frame), jadi ringan di HP dan browser mobile.
+/// Di perangkat dengan mouse, sel menjauh saat kursor mendekat.
 class CellBackground extends StatefulWidget {
   const CellBackground({super.key});
 
@@ -11,141 +17,122 @@ class CellBackground extends StatefulWidget {
 class _CellBackgroundState extends State<CellBackground>
     with SingleTickerProviderStateMixin {
   final Random _random = Random();
-  final List<_Cell> _cells = [];
+  late final List<_Cell> _cells;
   late final AnimationController _controller;
+  Offset? _pointer; // posisi kursor dalam koordinat 0..1
 
   @override
   void initState() {
     super.initState();
-
-    for (int i = 0; i < 18; i++) {
-      _cells.add(
-        _Cell(
-          x: _random.nextDouble(),
-          y: _random.nextDouble(),
-          size: 35 + _random.nextDouble() * 55,
-          speed: 0.00015 + _random.nextDouble() * 0.00025,
-          direction: _random.nextDouble() * pi * 2,
-          opacity: 0.12 + _random.nextDouble() * 0.18,
-        ),
-      );
-    }
-
+    _cells = List.generate(
+      14,
+      (_) => _Cell(
+        x: _random.nextDouble(),
+        y: _random.nextDouble(),
+        size: 30 + _random.nextDouble() * 50,
+        speed: 0.00012 + _random.nextDouble() * 0.0002,
+        direction: _random.nextDouble() * pi * 2,
+        opacity: 0.12 + _random.nextDouble() * 0.18,
+      ),
+    );
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 1),
     )..repeat();
+    _controller.addListener(_step);
+  }
+
+  void _step() {
+    for (final c in _cells) {
+      var dx = cos(c.direction) * c.speed;
+      var dy = sin(c.direction) * c.speed;
+
+      final p = _pointer;
+      if (p != null) {
+        final away = Offset(c.x - p.dx, c.y - p.dy);
+        final dist = away.distance;
+        if (dist < 0.12 && dist > 0.0001) {
+          dx += away.dx / dist * 0.004;
+          dy += away.dy / dist * 0.004;
+        }
+      }
+
+      c.x += dx;
+      c.y += dy;
+      if (c.x < -0.1) c.x = 1.1;
+      if (c.x > 1.1) c.x = -0.1;
+      if (c.y < -0.1) c.y = 1.1;
+      if (c.y > 1.1) c.y = -0.1;
+    }
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_step);
     _controller.dispose();
     super.dispose();
   }
 
-  void _runAway(_Cell cell) {
-    final angle = _random.nextDouble() * pi * 2;
-
-    cell.targetX = (cell.x + cos(angle) * 0.18).clamp(0.02, 0.98);
-    cell.targetY = (cell.y + sin(angle) * 0.18).clamp(0.02, 0.98);
-    cell.isRunning = true;
-
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (mounted) {
-        cell.isRunning = false;
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final screenSize = MediaQuery.sizeOf(context);
-
-    return Container(
-      color: const Color(0xFF052E16),
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          for (final cell in _cells) {
-            if (cell.isRunning) {
-              cell.x += (cell.targetX - cell.x) * 0.08;
-              cell.y += (cell.targetY - cell.y) * 0.08;
-            } else {
-              cell.x += cos(cell.direction) * cell.speed;
-              cell.y += sin(cell.direction) * cell.speed;
-
-              if (cell.x < -0.1) {
-                cell.x = 1.1;
-              } else if (cell.x > 1.1) {
-                cell.x = -0.1;
-              }
-
-              if (cell.y < -0.1) {
-                cell.y = 1.1;
-              } else if (cell.y > 1.1) {
-                cell.y = -0.1;
-              }
-            }
-          }
-
-          return Stack(
-            children: [
-              for (final cell in _cells)
-                Positioned(
-                  left: screenSize.width * cell.x,
-                  top: screenSize.height * cell.y,
-                  child: MouseRegion(
-                    cursor: SystemMouseCursors.basic,
-                    onEnter: (_) => _runAway(cell),
-                    child: _buildCell(cell),
-                  ),
-                ),
-            ],
-          );
-        },
+    return MouseRegion(
+      onHover: (event) {
+        final size = context.size;
+        if (size == null || size.isEmpty) return;
+        _pointer = Offset(
+          event.localPosition.dx / size.width,
+          event.localPosition.dy / size.height,
+        );
+      },
+      onExit: (_) => _pointer = null,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _CellPainter(_cells, _controller),
+          child: const SizedBox.expand(),
+        ),
       ),
     );
   }
 }
 
-Widget _buildCell(_Cell cell) {
-  return Container(
-    width: cell.size,
-    height: cell.size,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: const Color(0xFF86EFAC).withValues(
-        alpha: cell.opacity,
-      ),
-      border: Border.all(
-        color: const Color(0xFFBBF7D0).withValues(
-          alpha: cell.opacity + 0.1,
-        ),
-        width: 1.5,
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: const Color(0xFF22C55E).withValues(
-            alpha: cell.opacity * 0.5,
-          ),
-          blurRadius: 20,
-          spreadRadius: 2,
-        ),
-      ],
-    ),
-    child: Center(
-      child: Container(
-        width: cell.size * 0.35,
-        height: cell.size * 0.35,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0xFF15803D).withValues(
-            alpha: cell.opacity + 0.1,
-          ),
-        ),
-      ),
-    ),
-  );
+class _CellPainter extends CustomPainter {
+  _CellPainter(this.cells, Listenable repaint) : super(repaint: repaint);
+
+  final List<_Cell> cells;
+
+  static const _bg = Color(0xFF052E16);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = _bg);
+
+    final fill = Paint();
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final nucleus = Paint();
+
+    for (final c in cells) {
+      final center = Offset(size.width * c.x, size.height * c.y);
+      final r = c.size / 2;
+
+      fill.color = const Color(0xFF86EFAC).withValues(alpha: c.opacity);
+      canvas.drawCircle(center, r, fill);
+
+      // Halo lembut tanpa blur (jauh lebih murah daripada BoxShadow).
+      fill.color = const Color(0xFF22C55E).withValues(alpha: c.opacity * 0.25);
+      canvas.drawCircle(center, r * 1.35, fill);
+
+      stroke.color = const Color(0xFFBBF7D0).withValues(alpha: c.opacity + 0.1);
+      canvas.drawCircle(center, r, stroke);
+
+      nucleus.color = const Color(0xFF15803D).withValues(alpha: c.opacity + 0.1);
+      canvas.drawCircle(center, r * 0.35, nucleus);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CellPainter oldDelegate) => false;
 }
 
 class _Cell {
@@ -156,10 +143,6 @@ class _Cell {
   final double direction;
   final double opacity;
 
-  double targetX;
-  double targetY;
-  bool isRunning = false;
-
   _Cell({
     required this.x,
     required this.y,
@@ -167,6 +150,5 @@ class _Cell {
     required this.speed,
     required this.direction,
     required this.opacity,
-  })  : targetX = x,
-        targetY = y;
+  });
 }

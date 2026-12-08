@@ -1,105 +1,245 @@
-from __future__ import annotations
+"""BioVerse API (FastAPI + PostgreSQL).
 
-from datetime import datetime, timedelta
+Jalankan dari folder backend/:
+
+    uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+Dokumentasi interaktif: http://127.0.0.1:8000/docs
+"""
 import logging
 import os
-from typing import List
+import secrets
+import threading
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+from typing import Deque, Dict, List, Optional
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
-from google.auth.transport import requests as google_requests
-from google.oauth2 import id_token
-from google import genai
-from google.genai import types
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from pydantic import BaseModel
 from sqlalchemy import func, text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 import models
 import schemas
 from database import engine, get_db
+from db_init import init_db
 
-load_dotenv(override=True)
+load_dotenv()
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("bioverse.backend")
 
-# Otomatis buat semua tabel di PostgreSQL jika belum ada
-models.Base.metadata.create_all(bind=engine)
+APP_VERSION = "1.1.0"
 
-from database import engine, get_db, SessionLocal
-from seed import seed_initial_materi
 
-models.Base.metadata.create_all(bind=engine)
+# ==========================================
+# KONFIGURASI (semua dari environment / .env)
+# ==========================================
+def _csv_env(name: str) -> List[str]:
+    return [item.strip() for item in os.getenv(name, "").split(",") if item.strip()]
 
-# Isi 4 materi awal otomatis jika tabel materi masih kosong
-with SessionLocal() as db:
-    seed_initial_materi(db)
+
+_WEAK_SECRETS = {"", "rahasia_bioverse_super_aman", "GANTI_DENGAN_KUNCI_ACAK_PANJANG"}
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if SECRET_KEY in _WEAK_SECRETS:
+    # Kunci acak per-proses: aman, tetapi semua token tidak valid setelah
+    # server restart. Set SECRET_KEY di .env untuk produksi.
+    SECRET_KEY = secrets.token_urlsafe(48)
+    logger.warning(
+        "SECRET_KEY belum diisi / masih nilai contoh. Memakai kunci acak "
+        "sementara; pengguna harus login ulang setiap server restart."
+    )
+
+ALGORITHM = "HS256"
+# Default 7 hari supaya pengguna aplikasi mobile tidak dipaksa login tiap jam.
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10080"))
+ADMIN_EMAILS = {e.lower() for e in _csv_env("ADMIN_EMAILS")}
+ALLOWED_ORIGINS = _csv_env("ALLOWED_ORIGINS")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+
+
+# ==========================================
+# DATABASE: siap secara lazy, server tetap hidup walau DB belum menyala
+# ==========================================
+_db_ready = False
+_db_lock = threading.Lock()
+
+
+def ensure_database() -> bool:
+    """Membuat tabel + migrasi + seed sekali saja. True jika DB siap."""
+    global _db_ready
+    if _db_ready:
+        return True
+    with _db_lock:
+        if _db_ready:
+            return True
+        try:
+            init_db()
+            _db_ready = True
+        except Exception:  # noqa: BLE001 - dilaporkan lewat /health
+            logger.exception("Inisialisasi database gagal")
+    return _db_ready
+
+
+def get_session():
+    if not ensure_database():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database belum siap. Coba lagi sebentar lagi.",
+        )
+    yield from get_db()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    ensure_database()
+    yield
+
 
 app = FastAPI(
     title="BioVerse API",
-    version="1.0.0",
-    description="Backend BioVerse terintegrasi dengan PostgreSQL, Auth JWT, dan BioBot AI Tutor.",
+    version=APP_VERSION,
+    description="Backend BioVerse: PostgreSQL, Auth JWT, Google Login, dan BioBot AI Tutor.",
+    lifespan=lifespan,
 )
 
-# Menggunakan CORS terbuka agar GitHub Pages, localhost, Tailscale, dan Header JWT Authorization berjalan lancar
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# CORS: frontend GitHub Pages + localhost (port bebas saat `flutter run -d chrome`).
+# Memakai Bearer token (bukan cookie) sehingga allow_credentials tidak perlu.
+if ALLOWED_ORIGINS and "*" not in ALLOWED_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=ALLOWED_ORIGINS,
+        allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+else:
+    if not ALLOWED_ORIGINS:
+        logger.warning("ALLOWED_ORIGINS kosong: CORS dibuka untuk semua origin.")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+
+@app.exception_handler(SQLAlchemyError)
+async def _database_error_handler(_: Request, exc: SQLAlchemyError):
+    logger.error("Database error: %s", exc)
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "Terjadi gangguan pada database. Coba lagi nanti."},
+    )
 
 
 # ==========================================
-# HEALTH CHECK ENDPOINT
+# RATE LIMIT SEDERHANA (in-memory, per IP)
 # ==========================================
-@app.get("/api/v1/health", tags=["health"])
-def health_check(db: Session = Depends(get_db)):
+class RateLimiter:
+    def __init__(self, limit: int, window_seconds: float) -> None:
+        self.limit = limit
+        self.window = window_seconds
+        self._hits: Dict[str, Deque[float]] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def allow(self, key: str) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            hits = self._hits[key]
+            while hits and now - hits[0] > self.window:
+                hits.popleft()
+            if len(hits) >= self.limit:
+                return False
+            hits.append(now)
+
+            if len(self._hits) > 5000:  # buang IP lama agar memori tidak membengkak
+                for stale in [k for k, v in self._hits.items() if not v]:
+                    self._hits.pop(stale, None)
+            return True
+
+
+auth_limiter = RateLimiter(limit=15, window_seconds=60)
+ai_limiter = RateLimiter(limit=20, window_seconds=60)
+
+
+def _client_ip(request: Request) -> str:
+    # Di belakang Cloudflare Tunnel / reverse proxy, IP asli ada di header.
+    forwarded = request.headers.get("cf-connecting-ip") or request.headers.get(
+        "x-forwarded-for", ""
+    )
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _enforce_rate_limit(limiter: RateLimiter, request: Request) -> None:
+    if not limiter.allow(_client_ip(request)):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Terlalu banyak permintaan. Coba lagi sebentar lagi.",
+        )
+
+
+# ==========================================
+# KEAMANAN: password & JWT
+# ==========================================
+# Hash baru memakai PBKDF2-SHA256. Hash bcrypt lama ($2b$...) tetap bisa
+# diverifikasi lewat library `bcrypt` langsung (tanpa passlib, yang bentrok
+# dengan bcrypt >= 4.1).
+_pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
+_BCRYPT_PREFIXES = ("$2a$", "$2b$", "$2y$")
+
+
+def get_password_hash(password: str) -> str:
+    return _pwd_context.hash(password)
+
+
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    if not hashed_password:
+        return False
     try:
-        db.execute(text("SELECT 1"))
-        return {
-            "status": "ok",
-            "database": "Terhubung ke PostgreSQL bioverse_db!",
-        }
-    except Exception as e:
-        return {
-            "status": "error",
-            "database": f"Gagal terhubung ke DB: {str(e)}",
-        }
+        if hashed_password.startswith(_BCRYPT_PREFIXES):
+            import bcrypt
+
+            return bcrypt.checkpw(
+                plain_password.encode("utf-8")[:72], hashed_password.encode("utf-8")
+            )
+        return _pwd_context.verify(plain_password, hashed_password)
+    except Exception:  # noqa: BLE001 - hash rusak = password salah
+        return False
 
 
-# ==========================================
-# KONFIGURASI KEAMANAN & JWT
-# ==========================================
-pwd_context = CryptContext(schemes=["pbkdf2_sha256", "bcrypt"], deprecated="auto")
+def create_access_token(subject: str, expires_delta: Optional[timedelta] = None) -> str:
+    expire = datetime.now(timezone.utc) + (
+        expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    return jwt.encode({"sub": subject, "exp": expire}, SECRET_KEY, algorithm=ALGORITHM)
 
-SECRET_KEY = os.getenv("SECRET_KEY", "rahasia_bioverse_super_aman")
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
 
-def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+def _find_user_by_email(db: Session, email: str) -> Optional[models.User]:
+    return (
+        db.query(models.User)
+        .filter(func.lower(models.User.email) == email.strip().lower())
+        .first()
+    )
 
 
-def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
-
-
-def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
-    to_encode = data.copy()
-    expire = datetime.utcnow() + (expires_delta or timedelta(minutes=15))
-    to_encode.update({"exp": expire})
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-
-
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+def get_current_user(
+    token: str = Depends(oauth2_scheme), db: Session = Depends(get_session)
+) -> models.User:
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Token tidak valid atau telah kadaluwarsa",
@@ -107,86 +247,93 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     )
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        email: str | None = payload.get("sub")
-        if email is None:
+        email = payload.get("sub")
+        if not email:
             raise credentials_exception
     except JWTError:
         raise credentials_exception
 
-    user = db.query(models.User).filter(models.User.email == email).first()
-    if user is None:
+    user = _find_user_by_email(db, email)
+    if user is None or not user.is_active:
         raise credentials_exception
     return user
 
 
-# ==========================================
-# API ENDPOINTS MATERI
-# ==========================================
-@app.post("/api/v1/materi", response_model=schemas.MateriResponse, tags=["materi"])
-def create_materi(
-    materi: schemas.MateriCreate,
-    db: Session = Depends(get_db),
-    current_user: models.User = Depends(get_current_user),
-):
-    db_materi = models.Materi(**materi.dict())
-    db.add(db_materi)
-    db.commit()
-    db.refresh(db_materi)
-    return db_materi
-
-
-@app.get("/api/v1/materi", response_model=List[schemas.MateriResponse], tags=["materi"])
-def get_all_materi(db: Session = Depends(get_db)):
-    return db.query(models.Materi).order_by(models.Materi.id.asc()).all()
-
-
-@app.get("/api/v1/materi/{materi_id}", response_model=schemas.MateriResponse, tags=["materi"])
-def get_materi_by_id(materi_id: int, db: Session = Depends(get_db)):
-    materi = db.query(models.Materi).filter(models.Materi.id == materi_id).first()
-    if not materi:
-        raise HTTPException(status_code=404, detail="Materi tidak ditemukan")
-    return materi
-
-
-# ==========================================
-# API ENDPOINTS LEADERBOARD & SCORES
-# ==========================================
-@app.get("/api/v1/leaderboard", tags=["leaderboard"])
-def get_leaderboard(db: Session = Depends(get_db)):
-    leaderboard = (
-        db.query(
-            models.User.id.label("user_id"),
-            models.User.nama,
-            models.User.email,
-            func.coalesce(func.sum(models.UserScore.skor), 0).label("total_score"),
+def require_admin(user: models.User = Depends(get_current_user)) -> models.User:
+    if user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Hanya admin yang boleh melakukan ini.",
         )
-        .outerjoin(models.UserScore, models.User.id == models.UserScore.user_id)
-        .group_by(models.User.id, models.User.nama, models.User.email)
-        .order_by(func.sum(models.UserScore.skor).desc().nullslast())
-        .all()
+    return user
+
+
+def _token_response(user: models.User) -> dict:
+    return {"access_token": create_access_token(user.email), "token_type": "bearer"}
+
+
+def _role_for(email: str) -> str:
+    return "admin" if email.lower() in ADMIN_EMAILS else "student"
+
+
+def _total_xp(db: Session, user_id: int) -> int:
+    total = (
+        db.query(func.coalesce(func.sum(models.UserScore.skor), 0))
+        .filter(models.UserScore.user_id == user_id)
+        .scalar()
+    )
+    return int(total or 0)
+
+
+def _user_me(db: Session, user: models.User) -> schemas.UserMe:
+    avatar = int(user.avatar_index or 0)
+    return schemas.UserMe(
+        id=user.id,
+        nama=user.nama,
+        name=user.nama,
+        username=user.nama,
+        email=user.email,
+        role=user.role,
+        xp=_total_xp(db, user.id),
+        avatar_index=avatar,
+        avatarIndex=avatar,
     )
 
-    return [
-        {
-            "user_id": item.user_id,
-            "nama": item.nama,
-            "email": item.email,
-            "total_score": item.total_score,
+
+# ==========================================
+# ROOT & HEALTH
+# ==========================================
+@app.get("/", include_in_schema=False)
+def root():
+    return {"name": "BioVerse API", "version": APP_VERSION, "docs": "/docs"}
+
+
+@app.get("/api/v1/health", tags=["health"])
+def health_check():
+    try:
+        if not ensure_database():
+            raise RuntimeError("inisialisasi database gagal")
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {
+            "status": "ok",
+            "version": APP_VERSION,
+            "database": f"terhubung ({engine.dialect.name})",
         }
-        for item in leaderboard
-    ]
-
-
-@app.post("/api/v1/scores", tags=["leaderboard"])
-def submit_score(score_data: schemas.ScoreSubmit, db: Session = Depends(get_db)):
-    new_score = models.UserScore(user_id=score_data.user_id, skor=score_data.skor)
-    db.add(new_score)
-    db.commit()
-    return {"message": "Skor berhasil disimpan!"}
+    except Exception as exc:  # noqa: BLE001
+        logger.error("Health check gagal: %s", exc)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "status": "error",
+                "version": APP_VERSION,
+                "database": f"tidak terhubung ({type(exc).__name__})",
+            },
+        )
 
 
 # ==========================================
-# API ENDPOINTS AUTHENTICATION & USER PROFILE
+# AUTH
 # ==========================================
 @app.post(
     "/api/v1/auth/register",
@@ -194,119 +341,326 @@ def submit_score(score_data: schemas.ScoreSubmit, db: Session = Depends(get_db))
     status_code=status.HTTP_201_CREATED,
     tags=["auth"],
 )
-def register_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
-    existing_user = db.query(models.User).filter(models.User.email == user.email).first()
-    if existing_user:
+def register_user(
+    user: schemas.UserCreate, request: Request, db: Session = Depends(get_session)
+):
+    _enforce_rate_limit(auth_limiter, request)
+
+    email = str(user.email).strip().lower()
+    if _find_user_by_email(db, email):
         raise HTTPException(status_code=400, detail="Email sudah terdaftar")
 
-    hashed_pwd = get_password_hash(user.password)
     new_user = models.User(
         nama=user.nama,
-        email=user.email,
-        hashed_password=hashed_pwd,
+        email=email,
+        hashed_password=get_password_hash(user.password),
+        role=_role_for(email),
     )
-
     db.add(new_user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Email sudah terdaftar")
     db.refresh(new_user)
     return new_user
 
 
 @app.post("/api/v1/auth/login", response_model=schemas.Token, tags=["auth"])
-def login_user(db: Session = Depends(get_db), form_data: OAuth2PasswordRequestForm = Depends()):
-    user = db.query(models.User).filter(models.User.email == form_data.username).first()
+def login_user(
+    request: Request,
+    form_data: OAuth2PasswordRequestForm = Depends(),
+    db: Session = Depends(get_session),
+):
+    _enforce_rate_limit(auth_limiter, request)
 
+    user = _find_user_by_email(db, form_data.username)
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email atau password salah",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
-    )
-    return {"access_token": access_token, "token_type": "bearer"}
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Akun dinonaktifkan")
+    return _token_response(user)
 
 
-@app.get("/api/v1/users/me", tags=["auth"])
-def read_users_me(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    total_xp = (
-        db.query(func.coalesce(func.sum(models.UserScore.skor), 0))
-        .filter(models.UserScore.user_id == current_user.id)
-        .scalar()
-    )
-
-    return {
-        "id": current_user.id,
-        "nama": current_user.nama,
-        "username": current_user.nama,
-        "email": current_user.email,
-        "role": current_user.role,
-        "xp": total_xp,
-    }
-
-
-class GoogleLoginRequest(BaseModel):
-    id_token: str
-
-
-def _google_client_ids() -> list[str]:
-    """Client ID OAuth Google yang sah untuk BioVerse (boleh lebih dari satu, pisah koma)."""
+def _google_client_ids() -> List[str]:
+    """Client ID OAuth Google yang sah (boleh lebih dari satu, pisah koma)."""
     raw = os.getenv("GOOGLE_CLIENT_ID") or os.getenv("GOOGLE_OAUTH_CLIENT_ID") or ""
     return [c.strip() for c in raw.split(",") if c.strip()]
 
 
 @app.post("/api/v1/auth/google", response_model=schemas.Token, tags=["auth"])
-def google_login(req: GoogleLoginRequest, db: Session = Depends(get_db)):
+def google_login(
+    req: schemas.GoogleLoginRequest,
+    request: Request,
+    db: Session = Depends(get_session),
+):
+    _enforce_rate_limit(auth_limiter, request)
+
     client_ids = _google_client_ids()
     if not client_ids:
         logger.error("GOOGLE_CLIENT_ID belum diisi di .env backend")
         raise HTTPException(
-            status_code=503,
-            detail="Login Google belum dikonfigurasi di server.",
+            status_code=503, detail="Login Google belum dikonfigurasi di server."
         )
 
     try:
+        from google.auth.transport import requests as google_requests
+        from google.oauth2 import id_token
+
         # audience diverifikasi terhadap Client ID BioVerse, sehingga token
         # Google milik aplikasi lain ditolak.
         idinfo = id_token.verify_oauth2_token(
             req.id_token, google_requests.Request(), audience=client_ids
         )
-    except ValueError:
-        raise HTTPException(status_code=401, detail="Token Google tidak valid atau kadaluwarsa")
+    except ImportError:
+        logger.exception("Paket google-auth belum terpasang")
+        raise HTTPException(status_code=503, detail="Login Google belum tersedia.")
+    except Exception:  # noqa: BLE001 - ValueError, GoogleAuthError, TransportError
+        raise HTTPException(
+            status_code=401, detail="Token Google tidak valid atau kadaluwarsa"
+        )
 
-    email = idinfo.get("email")
+    email = (idinfo.get("email") or "").strip().lower()
     if not email:
         raise HTTPException(status_code=400, detail="Email tidak ditemukan dari akun Google")
     if not idinfo.get("email_verified", False):
         raise HTTPException(status_code=401, detail="Email Google belum terverifikasi")
 
-    nama = idinfo.get("name") or email.split("@")[0]
-
-    user = db.query(models.User).filter(models.User.email == email).first()
-
+    user = _find_user_by_email(db, email)
     if not user:
-        random_pwd = get_password_hash(os.urandom(16).hex())
         user = models.User(
-            nama=nama,
+            nama=idinfo.get("name") or email.split("@")[0],
             email=email,
-            hashed_password=random_pwd,
+            # Akun Google tidak memakai password; isi acak agar tidak bisa ditebak.
+            hashed_password=get_password_hash(secrets.token_hex(16)),
+            role=_role_for(email),
         )
         db.add(user)
-        db.commit()
-        db.refresh(user)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            user = _find_user_by_email(db, email)
+            if user is None:
+                raise HTTPException(status_code=500, detail="Gagal membuat akun")
+        else:
+            db.refresh(user)
 
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="Akun dinonaktifkan")
+    return _token_response(user)
+
+
+@app.post("/api/v1/auth/reset-password", tags=["auth"])
+def reset_password(req: schemas.PasswordResetRequest, request: Request):
+    """Belum tersedia: backend belum punya layanan pengiriman email (SMTP).
+
+    Endpoint ini ada agar aplikasi menampilkan pesan yang jujur, bukan error
+    404 yang menyesatkan ("Akun tidak ditemukan").
+    """
+    _enforce_rate_limit(auth_limiter, request)
+    raise HTTPException(
+        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+        detail="Reset password lewat email belum diaktifkan. Hubungi admin BioVerse.",
     )
-    return {"access_token": access_token, "token_type": "bearer"}
 
 
 # ==========================================
-# KONFIGURASI & ENDPOINT GEMINI AI TUTOR
+# PROFIL PENGGUNA
+# ==========================================
+@app.get("/api/v1/users/me", response_model=schemas.UserMe, tags=["users"])
+def read_users_me(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+):
+    return _user_me(db, current_user)
+
+
+@app.patch("/api/v1/users/me", response_model=schemas.UserMe, tags=["users"])
+def update_users_me(
+    payload: schemas.UserUpdate,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+):
+    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
+    for field, value in changes.items():
+        setattr(current_user, field, value)
+    db.commit()
+    db.refresh(current_user)
+    return _user_me(db, current_user)
+
+
+# ==========================================
+# MATERI
+# ==========================================
+@app.get("/api/v1/materi", response_model=List[schemas.MateriResponse], tags=["materi"])
+def get_all_materi(db: Session = Depends(get_session)):
+    return db.query(models.Materi).order_by(models.Materi.id.asc()).all()
+
+
+@app.get(
+    "/api/v1/materi/{materi_id}", response_model=schemas.MateriResponse, tags=["materi"]
+)
+def get_materi_by_id(materi_id: int, db: Session = Depends(get_session)):
+    materi = db.query(models.Materi).filter(models.Materi.id == materi_id).first()
+    if not materi:
+        raise HTTPException(status_code=404, detail="Materi tidak ditemukan")
+    return materi
+
+
+@app.post(
+    "/api/v1/materi",
+    response_model=schemas.MateriResponse,
+    status_code=status.HTTP_201_CREATED,
+    tags=["materi"],
+)
+def create_materi(
+    materi: schemas.MateriCreate,
+    db: Session = Depends(get_session),
+    _admin: models.User = Depends(require_admin),
+):
+    db_materi = models.Materi(**materi.model_dump())
+    db.add(db_materi)
+    db.commit()
+    db.refresh(db_materi)
+    return db_materi
+
+
+@app.put(
+    "/api/v1/materi/{materi_id}", response_model=schemas.MateriResponse, tags=["materi"]
+)
+def update_materi(
+    materi_id: int,
+    payload: schemas.MateriUpdate,
+    db: Session = Depends(get_session),
+    _admin: models.User = Depends(require_admin),
+):
+    materi = db.query(models.Materi).filter(models.Materi.id == materi_id).first()
+    if not materi:
+        raise HTTPException(status_code=404, detail="Materi tidak ditemukan")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(materi, field, value)
+    db.commit()
+    db.refresh(materi)
+    return materi
+
+
+@app.delete(
+    "/api/v1/materi/{materi_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    tags=["materi"],
+)
+def delete_materi(
+    materi_id: int,
+    db: Session = Depends(get_session),
+    _admin: models.User = Depends(require_admin),
+):
+    materi = db.query(models.Materi).filter(models.Materi.id == materi_id).first()
+    if not materi:
+        raise HTTPException(status_code=404, detail="Materi tidak ditemukan")
+    db.delete(materi)
+    db.commit()
+
+# ==========================================
+# QUIZ
+# ==========================================
+@app.get("/api/v1/materi/{materi_id}/questions", tags=["materi"])
+def get_materi_questions(materi_id: int, db: Session = Depends(get_session)):
+    rows = (
+        db.query(models.Question)
+        .filter(models.Question.materi_id == materi_id)
+        .order_by(models.Question.id.asc())
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "materi_id": r.materi_id,
+            "question": r.pertanyaan,
+            "answers": r.pilihan,
+            "correct_answer": r.jawaban_benar,
+        }
+        for r in rows
+    ]
+
+# ==========================================
+# SKOR & LEADERBOARD
+# ==========================================
+@app.post(
+    "/api/v1/scores",
+    response_model=schemas.ScoreOut,
+    status_code=status.HTTP_201_CREATED,
+    tags=["leaderboard"],
+)
+def submit_score(
+    score_data: schemas.ScoreCreate,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+):
+    # user_id selalu diambil dari token, bukan dari body, agar pengguna
+    # tidak bisa menambah skor atas nama orang lain.
+    new_score = models.UserScore(
+        user_id=current_user.id,
+        skor=score_data.skor,
+        kategori_quiz=score_data.kategori_quiz,
+    )
+    db.add(new_score)
+    db.commit()
+    db.refresh(new_score)
+    return new_score
+
+
+@app.get("/api/v1/scores/me", response_model=List[schemas.ScoreOut], tags=["leaderboard"])
+def my_scores(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+    limit: int = Query(100, ge=1, le=500),
+):
+    return (
+        db.query(models.UserScore)
+        .filter(models.UserScore.user_id == current_user.id)
+        .order_by(models.UserScore.id.desc())
+        .limit(limit)
+        .all()
+    )
+
+
+@app.get(
+    "/api/v1/leaderboard",
+    response_model=List[schemas.LeaderboardEntry],
+    tags=["leaderboard"],
+)
+def get_leaderboard(
+    db: Session = Depends(get_session), limit: int = Query(50, ge=1, le=200)
+):
+    total = func.coalesce(func.sum(models.UserScore.skor), 0)
+    rows = (
+        db.query(models.User.id, models.User.nama, total.label("total_score"))
+        .outerjoin(models.UserScore, models.User.id == models.UserScore.user_id)
+        .filter(models.User.is_active.is_(True))
+        .group_by(models.User.id, models.User.nama)
+        .order_by(total.desc(), models.User.id.asc())
+        .limit(limit)
+        .all()
+    )
+    # Email sengaja TIDAK ikut dikirim: endpoint ini publik.
+    return [
+        schemas.LeaderboardEntry(
+            rank=index,
+            user_id=row.id,
+            nama=row.nama,
+            total_score=int(row.total_score or 0),
+        )
+        for index, row in enumerate(rows, start=1)
+    ]
+
+
+# ==========================================
+# BIOBOT AI TUTOR (Gemini)
 # ==========================================
 _SYSTEM_PROMPT = (
     "Kamu adalah BioBot, tutor biologi untuk siswa di aplikasi belajar "
@@ -322,7 +676,7 @@ _FALLBACK_MESSAGE = (
 )
 
 _ai_client = None
-_model_name = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+_ai_lock = threading.Lock()
 
 
 def _get_ai_client():
@@ -334,19 +688,32 @@ def _get_ai_client():
     if not api_key:
         return None
 
-    try:
-        _ai_client = genai.Client(api_key=api_key)
-    except Exception:
-        logger.exception("Gagal inisialisasi client Gemini")
-        return None
+    with _ai_lock:
+        if _ai_client is not None:
+            return _ai_client
+        try:
+            from google import genai
+            from google.genai import types
 
+            try:
+                _ai_client = genai.Client(
+                    api_key=api_key,
+                    http_options=types.HttpOptions(timeout=30_000),  # milidetik
+                )
+            except Exception:  # noqa: BLE001 - versi SDK tanpa opsi timeout
+                _ai_client = genai.Client(api_key=api_key)
+        except Exception:  # noqa: BLE001
+            logger.exception("Gagal inisialisasi client Gemini")
+            return None
     return _ai_client
 
 
-@app.post("/api/v1/ai/tutor", tags=["ai-tutor"])
-def ask_ai_tutor(req: schemas.AITutorRequest):
-    client = _get_ai_client()
+@app.post("/api/v1/ai/tutor", response_model=schemas.TutorResponse, tags=["ai-tutor"])
+def ask_ai_tutor(req: schemas.AITutorRequest, request: Request):
+    # Endpoint publik yang memakai kuota Gemini, jadi dibatasi per IP.
+    _enforce_rate_limit(ai_limiter, request)
 
+    client = _get_ai_client()
     if client is None:
         return {
             "status": "fallback",
@@ -355,25 +722,31 @@ def ask_ai_tutor(req: schemas.AITutorRequest):
         }
 
     try:
+        from google.genai import types
+
         response = client.models.generate_content(
-            model=_model_name,
+            model=GEMINI_MODEL,
             contents=req.pertanyaan,
             config=types.GenerateContentConfig(
                 system_instruction=_SYSTEM_PROMPT,
-                max_output_tokens=600,
+                # Model 3.x memakai sebagian token untuk "berpikir", jadi batas
+                # dibuat longgar agar jawaban tidak terpotong / kosong.
+                max_output_tokens=2048,
             ),
         )
-        text_answer = (response.text or "").strip()
-
+        answer = (response.text or "").strip()
         return {
             "status": "sukses",
             "pertanyaan": req.pertanyaan,
-            "jawaban": text_answer or "BioBot tidak menemukan jawaban untuk itu.",
+            "jawaban": answer or "BioBot tidak menemukan jawaban untuk itu.",
         }
-    except Exception:
-        logger.exception("Gagal memanggil Gemini API")
+    except Exception:  # noqa: BLE001
+        logger.exception("Gagal memanggil Gemini API (model=%s)", GEMINI_MODEL)
         return {
             "status": "error",
             "pertanyaan": req.pertanyaan,
-            "jawaban": "BioBot sedang bermasalah menghubungi Gemini AI. Coba lagi sebentar lagi.",
+            "jawaban": (
+                "BioBot sedang bermasalah menghubungi Gemini AI. "
+                "Coba lagi sebentar lagi."
+            ),
         }

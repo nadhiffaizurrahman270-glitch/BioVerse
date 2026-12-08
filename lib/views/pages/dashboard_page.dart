@@ -1,1112 +1,500 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_projek_1/controllers/bookmark_controller.dart'
-    as bookmark_controller;
-import 'package:flutter_projek_1/controllers/learning_stats_controller.dart';
-import 'package:flutter_projek_1/controllers/progress_controller.dart';
-import 'package:flutter_projek_1/controllers/topic_controller.dart';
-import 'package:flutter_projek_1/models/biology_topic.dart';
-import 'package:flutter_projek_1/views/pages/user_profile_page.dart';
-import 'package:flutter_projek_1/services/api_service.dart';
-import 'package:flutter_projek_1/services/auth_service.dart';
-import 'package:flutter_projek_1/services/avatar_storage.dart';
 import 'package:provider/provider.dart';
-import 'package:overlay_loader_with_app_icon/overlay_loader_with_app_icon.dart';
-import '../widgets/cell_background.dart';
-import 'about_page.dart';
-import 'achievement_page.dart';
-import 'bookmark_page.dart';
-import 'explore_page.dart';
-import 'login_page.dart';
-import 'progress_page.dart';
-import 'topic_detail_page.dart';
-import '../../screens/materi_screen.dart';
-import '../../screens/ai_tutor_screen.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../controllers/bookmark_controller.dart';
+import '../../controllers/learning_stats_controller.dart';
+import '../../controllers/progress_controller.dart';
+import '../../controllers/topic_controller.dart';
+import '../../controllers/user_controller.dart';
+import '../../models/biology_topic.dart';
+import '../widgets/bio_avatar.dart';
+import '../widgets/bio_logo.dart';
+import '../widgets/motion.dart';
+import '../widgets/cell_background.dart';
+import '../widgets/topic_icon.dart';
+import 'app_shell.dart';
+import 'topic_detail_page.dart';
+
+export '../widgets/bio_avatar.dart' show BioVerseAvatar;
+
+/// Tab "Beranda": sapaan, statistik belajar, dan daftar materi.
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
-  @override
-  
-  State<DashboardPage> createState() => _DashboardPageState();
-}
-
-class BioVerseAvatar extends StatelessWidget {
-  final int avatarIndex;
-  final double radius;
-  final String? photoUrl;
-  final Uint8List? photoBytes;
-
-  const BioVerseAvatar({
-    super.key,
-    required this.avatarIndex,
-    this.radius = 28,
-    this.photoUrl,
-    this.photoBytes,
-  });
-
-  static const Color primaryColor = Color(0xFF166534);
-
-  // Path PNG avatar BioVerse.
-  static const List<String> avatars = [
-    'assets/image/avatars/avatar_1.png',
-    'assets/image/avatars/avatar_2.png',
-    'assets/image/avatars/avatar_3.png',
-    'assets/image/avatars/avatar_4.png',
-    'assets/image/avatars/avatar_5.png',
-    'assets/image/avatars/avatar_6.png',
-    'assets/image/avatars/avatar_7.png',
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final safeIndex = avatarIndex >= 0 && avatarIndex < avatars.length
-        ? avatarIndex
-        : 0;
-
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: primaryColor,
-      child: ClipOval(
-        child: SizedBox(
-          width: radius * 2,
-          height: radius * 2,
-          child: photoBytes != null
-              ? Image.memory(photoBytes!, fit: BoxFit.cover)
-              : photoUrl != null && photoUrl!.isNotEmpty
-              ? Image.network(
-                  photoUrl!,
-                  fit: BoxFit.cover,
-                  // Jika gagal memuat gambar dari URL, fallback ke asset lokal
-                  errorBuilder: (context, error, stackTrace) {
-                    return _buildAssetImage(safeIndex);
-                  },
-                )
-              : _buildAssetImage(safeIndex),
-        ),
-      ),
-    );
-  }
-
-  // Dipisah menjadi fungsi kecil agar rapi
-  Widget _buildAssetImage(int safeIndex) {
-    return Image.asset(
-      avatars[safeIndex],
-      fit: BoxFit.contain,
-      errorBuilder: (context, error, stackTrace) {
-        return Icon(Icons.person_rounded, size: radius, color: Colors.white);
-      },
-    );
-  }
-}
-
-class _DashboardPageState extends State<DashboardPage>
-    with TickerProviderStateMixin {
-      bool _isLoading = false;
-
-      
-  int _avatarIndex = 0;
-  Uint8List? _avatarPhoto;
-  final TopicController _topicController = TopicController();
-  IconData _getTopicIcon(int index) {
-    const icons = [
-      Icons.biotech,
-      Icons.coronavirus_outlined,
-      Icons.bubble_chart_outlined,
-      Icons.eco_outlined,
-    ];
-
-    return icons[index % icons.length];
-  }
 
   static const Color primaryColor = Color(0xFF166534);
   static const Color darkColor = Color(0xFF12372A);
-  static const Color lightGreen = Color(0xFFF0FDF4);
-
-  final GlobalKey _dashboardKey = GlobalKey();
-  final GlobalKey _exploreKey = GlobalKey();
-  final GlobalKey _learnKey = GlobalKey();
-
-  late AnimationController _virusController;
-  late AnimationController _floatingController;
-
-  bool _virusHovered = false;
 
   @override
-  void initState() {
-    super.initState();
-    _loadUserAvatar();
+  State<DashboardPage> createState() => _DashboardPageState();
+}
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<TopicController>(context, listen: false).fetchTopics();
-    });
-
-    _virusController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 12),
-    )..repeat();
-
-    _floatingController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 3),
-    )..repeat(reverse: true);
-  }
+class _DashboardPageState extends State<DashboardPage> {
+  final ScrollController _scroll = ScrollController();
 
   @override
   void dispose() {
-    _virusController.dispose();
-    _floatingController.dispose();
-
+    _scroll.dispose();
     super.dispose();
-  }
-
-  void _logout() {
-    AuthService.logout();
-
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => const LoginPage()),
-      (route) => false,
-    );
-  }
-
-  Future<void> _loadUserAvatar() async {
-    // Foto custom disimpan lokal, jadi tetap muncul walau API gagal.
-    final photo = await AvatarStorage.load();
-    if (mounted) setState(() => _avatarPhoto = photo);
-
-    try {
-      final profile = await ApiService().getUserProfile();
-      final value = profile['avatarIndex'];
-
-      if (!mounted) return;
-
-      setState(() {
-        if (value is num &&
-          value >= 0 &&
-          value < BioVerseAvatar.avatars.length) {
-          _avatarIndex = value.toInt();
-        } else {
-          _avatarIndex = 0;
-        }
-      });
-    } catch (e) {
-      debugPrint('Gagal memuat avatar dari server: $e');
-
-      if (mounted) {
-        setState(() {
-          _avatarIndex = 0;
-        });
-      }
-    }
-  }
-
-  void _openAiTutor() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const AiTutorScreen()),
-    );
-  }
-
-  Future<void> _scrollTo(GlobalKey key) async {
-    final targetContext = key.currentContext;
-    if (targetContext == null) return;
-
-    await Scrollable.ensureVisible(
-      targetContext,
-      duration: const Duration(milliseconds: 700),
-      curve: Curves.easeInOutCubic,
-      alignment: 0,
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    const userName = 'Explorer';
+    final user = context.watch<UserController>();
 
-    return OverlayLoaderWithAppIcon(
-      isLoading: _isLoading,
-      appIcon: Image.asset(
-        'assets/BioVerse.png',
-        width: 60,
-        height: 60,
-      ),
-      circularProgressColor: const Color(0xFF166534),
-      child: Scaffold(
-        backgroundColor: Colors.lightGreen,
-        body: Stack(
-          children: [
-            const Positioned.fill(child: CellBackground()),
-            SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildNavbar(userName),
-                    _buildHero(userName),
-                    _buildLearningStats(),
-                    _buildExploreSection(),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _openAiTutor,
-          backgroundColor: const Color(0xFF166534),
-          foregroundColor: Colors.white,
-          icon: const Icon(Icons.smart_toy),
-          label: const Text('Tanya AI'),
-        ),
-      ),
-    );
-  }
-
-  // ==================================================
-  // NAVBAR
-  // ==================================================
-
-  Widget _buildNavbar(String userName) {
-    return Container(
-      height: 76,
-
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
-
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 15,
-          ),
-        ],
-      ),
-
-      child: Row(
+    return Scaffold(
+      backgroundColor: const Color(0xFF052E16),
+      body: Stack(
         children: [
-          // LOGO
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
+          const Positioned.fill(child: CellBackground()),
+          SafeArea(
+            bottom: false,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                final compact = width < 600;
+                final hPad = compact ? 16.0 : (width < 1000 ? 32.0 : 56.0);
 
-                decoration: BoxDecoration(
-                  color: primaryColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-
-                child: const Icon(Icons.biotech, color: Colors.white, size: 24),
-              ),
-
-              const SizedBox(width: 12),
-
-              const Text(
-                'BioVerse',
-                style: TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
-                  color: darkColor,
-                ),
-              ),
-            ],
-          ),
-
-          const Spacer(),
-
-          // NAVIGATION
-          if (MediaQuery.of(context).size.width > 700) ...[
-            _navButton('Dashboard', onTap: () => _scrollTo(_dashboardKey)),
-            const SizedBox(width: 10),
-            _navButton('Learn', onTap: () => _scrollTo(_learnKey)),
-            const SizedBox(width: 10),
-            _navButton('AI Tutor', onTap: _openAiTutor),
-            const SizedBox(width: 10),
-            _navButton(
-              'Explore',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const ExplorePage()),
-                );
-              },
-            ),
-
-            const SizedBox(width: 10),
-
-            _navButton(
-              'About',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const AboutPage()),
-                );
-              },
-            ),
-
-            const SizedBox(width: 10),
-          ],
-
-          // USER PROFILE
-          _ProfileMenu(
-            userName: userName,
-            onLogout: _logout,
-            onProfileUpdated: _loadUserAvatar,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _navButton(String title, {required VoidCallback onTap}) {
-    return TextButton(
-      onPressed: onTap,
-
-      child: Text(
-        title,
-        style: const TextStyle(color: darkColor, fontWeight: FontWeight.w500),
-      ),
-    );
-  }
-
-  // ==================================================
-  // HERO
-  // ==================================================
-
-  Widget _buildHero(String userName) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    bool isMobile = screenWidth < 900;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        isMobile ? 16 : 60,
-        55,
-        isMobile ? 16 : 60,
-        20,
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.white.withValues(alpha: 0.95),
-                  const Color(0xFFE5F6E9),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: const Color(0xFFE5F6E9)),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF12372A).withValues(alpha: 0.05),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: EdgeInsets.all(isMobile ? 20 : 30),
-              child: isMobile
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildHeroText(userName),
-                        const SizedBox(height: 24),
-                        Center(
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: _buildAnimatedBiology(),
+                return RefreshIndicator(
+                  color: DashboardPage.primaryColor,
+                  onRefresh: () => context.read<TopicController>().fetchTopics(),
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    physics: const BouncingScrollPhysics(
+                      parent: AlwaysScrollableScrollPhysics(),
+                    ),
+                    child: SmoothScroll(
+                      controller: _scroll,
+                      child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1200),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _TopBar(user: user, compact: compact),
+                              SizedBox(height: compact ? 14 : 22),
+                              Reveal(child: _Hero(user: user, width: width)),
+                              SizedBox(height: compact ? 18 : 28),
+                              Reveal(delay: const Duration(milliseconds: 90), child: _Stats(compact: compact)),
+                              SizedBox(height: compact ? 22 : 34),
+                              _TopicSections(width: width - hPad * 2),
+                            ],
                           ),
                         ),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        Expanded(flex: 6, child: _buildHeroText(userName)),
-                        Expanded(flex: 4, child: _buildAnimatedBiology()),
-                      ],
+                      ),
                     ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
-        ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildLearningStats() {
-    final stats = LearningStatsController.stats;
+// ======================================================================
+// TOP BAR
+// ======================================================================
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.user, required this.compact});
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 24),
+  final UserController user;
+  final bool compact;
 
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1200),
-
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'YOUR LEARNING PROGRESS',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: 1.5,
-                ),
-              ),
-              const SizedBox(height: 16),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final isSmall = constraints.maxWidth < 650;
-
-                  final cards = [
-                    _LearningStatCard(
-                      icon: Icons.bolt_rounded,
-                      title: 'Total XP',
-                      value: '${stats.totalXp}',
-                      subtitle: 'Experience Points earned',
-                      color: const Color(0xFFFFC857),
-                    ),
-                    _LearningStatCard(
-                      icon: Icons.local_fire_department_rounded,
-                      title: 'Learning Streak',
-                      value: '${stats.streak} days',
-                      subtitle: 'Keep learning every day',
-                      color: const Color(0xFFFF8A65),
-                    ),
-                    _LearningStatCard(
-                      icon: Icons.workspace_premium_rounded,
-                      title: 'Level ${stats.level}',
-                      value:
-                          '${stats.xpInCurrentLevel}/${stats.xpForNextLevel} XP',
-                      subtitle: '${stats.completedQuizzes} quizzes completed',
-                      color: const Color(0xFF66BB6A),
-                      progress: stats.levelProgress,
-                    ),
-                  ];
-
-                  if (isSmall) {
-                    return Column(
-                      children: cards
-                          .map(
-                            (card) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: card,
-                            ),
-                          )
-                          .toList(),
-                    );
-                  }
-
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: cards
-                        .map(
-                          (card) => Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              child: card,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  );
-                },
-              ),
-            ],
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 60,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        children: [
+          const BioLogo(size: 38),
+          const SizedBox(width: 10),
+          const Text(
+            'BioVerse',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: DashboardPage.darkColor,
+            ),
           ),
-        ),
+          const Spacer(),
+          InkWell(
+            borderRadius: BorderRadius.circular(30),
+            onTap: () => AppShell.goToTab(context, AppShell.tabProfile),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  BioVerseAvatar(
+                    avatarIndex: user.avatarIndex,
+                    photoBytes: user.customPhoto,
+                    radius: 16,
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 8),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: Text(
+                        user.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: DashboardPage.darkColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildHeroText(String userName) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    bool isMobile = screenWidth < 900;
+// ======================================================================
+// HERO
+// ======================================================================
+class _Hero extends StatelessWidget {
+  const _Hero({required this.user, required this.width});
 
-    return Column(
+  final UserController user;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final stacked = width < 900;
+    final compact = width < 600;
+
+    final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        // BADGE
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: primaryColor.withValues(alpha: 0.08),
+            color: DashboardPage.primaryColor.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(30),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.auto_awesome, color: primaryColor, size: 16),
-              const SizedBox(width: 8),
-              Text(
-                'BIOLOGY LEARNING PLATFORM',
-                style: TextStyle(
-                  color: primaryColor,
-                  fontSize: isMobile ? 10 : 12,
-                  fontWeight: FontWeight.bold,
+              const Icon(Icons.auto_awesome, color: DashboardPage.primaryColor, size: 15),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'BIOLOGY LEARNING PLATFORM',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: DashboardPage.primaryColor,
+                    fontSize: compact ? 10 : 12,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-
-        // JUDUL
+        const SizedBox(height: 14),
         Text(
-          'Hi, $userName',
+          'Hi, ${user.displayName}',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: isMobile ? 26 : 38,
+            fontSize: compact ? 26 : 38,
             fontWeight: FontWeight.bold,
-            color: const Color(0xFF12372A),
+            color: DashboardPage.darkColor,
           ),
         ),
-        const SizedBox(height: 12),
-
-        // DESKRIPSI
+        const SizedBox(height: 10),
         Text(
-          'Jelajahi dunia biologi yang memukau melalui pembelajaran interaktif, eksplorasi visual, dan experimen yang menarik.',
+          'Jelajahi dunia biologi yang memukau melalui pembelajaran interaktif, '
+          'eksplorasi visual, dan eksperimen yang menarik.',
           style: TextStyle(
-            fontSize: isMobile ? 13 : 16,
+            fontSize: compact ? 13 : 16,
             color: Colors.black87,
-            height: 1.4,
+            height: 1.45,
           ),
         ),
-        const SizedBox(height: 20),
-
-        // TOMBOL AKSI (Otomatis Column di HP, Row di Laptop)
-        isMobile
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const MateriScreen()),
-                      );
-                    },
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Continue Learning'),
-                  ),
-                  OutlinedButton(
-                      onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const MateriScreen()),
-                      );
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF12372A),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text('Explore Biology'),
-                  ),
-                ],
-              )
-            : Row(
-                children: [
-                  ElevatedButton.icon(
-                    onPressed: () {},
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF12372A),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.play_arrow),
-                    label: const Text('Continue Learning'),
-                  ),
-                  const SizedBox(width: 12),
-                  OutlinedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const ExplorePage()),
-                      );
-                    },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF12372A),
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text('Explore Biology'),
-                  ),
-                ],
+        const SizedBox(height: 18),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            FilledButton.icon(
+              onPressed: () => AppShell.goToTab(context, AppShell.tabLearn),
+              style: FilledButton.styleFrom(
+                backgroundColor: DashboardPage.darkColor,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 18 : 24,
+                  vertical: compact ? 12 : 14,
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Continue Learning'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => AppShell.goToTab(context, AppShell.tabAi),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: DashboardPage.darkColor,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 18 : 24,
+                  vertical: compact ? 12 : 14,
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: const Icon(Icons.smart_toy_outlined),
+              label: const Text('Tanya BioBot'),
+            ),
+          ],
+        ),
       ],
     );
-  }
 
-  // ==================================================
-  // ANIMATED BIOLOGY
-  // ==================================================
+    final avatar = _HeroAvatar(
+      avatarIndex: user.avatarIndex,
+      photoBytes: user.customPhoto,
+      height: compact ? 210 : (stacked ? 280 : 380),
+    );
 
-  Widget _buildAnimatedBiology() {
-    return SizedBox(
-      height: 430,
-
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-
-        onEnter: (_) {
-          setState(() {
-            _virusHovered = true;
-          });
-        },
-
-        onExit: (_) {
-          setState(() {
-            _virusHovered = false;
-          });
-        },
-
-        child: AnimatedScale(
-          scale: _virusHovered ? 1.08 : 1.0,
-
-          duration: const Duration(milliseconds: 300),
-
-          curve: Curves.easeOut,
-
-          child: Stack(
-            alignment: Alignment.center,
-
-            children: [
-              // GLOW
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-
-                width: _virusHovered ? 300 : 270,
-                height: _virusHovered ? 300 : 270,
-
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-
-                  color: Colors.white.withValues(alpha: 0.9),
-
-                  boxShadow: [
-                    BoxShadow(
-                      color: primaryColor.withValues(
-                        alpha: _virusHovered ? 0.25 : 0.12,
-                      ),
-
-                      blurRadius: _virusHovered ? 50 : 30,
-                    ),
-                  ],
-                ),
-              ),
-
-              BioVerseAvatar(
-                avatarIndex: _avatarIndex,
-                photoBytes: _avatarPhoto,
-                radius: _virusHovered ? 88 : 78,
-                photoUrl: null,
-              ),
-
-              // CELL 1
-              _floatingCell(
-                top: 55,
-                bottom: null,
-                left: null,
-                right: 45,
-                size: 38,
-                delay: 0,
-              ),
-
-              // CELL 2
-              _floatingCell(
-                top: null,
-                bottom: 70,
-                left: 40,
-                right: null,
-                size: 30,
-                delay: 0.5,
-              ),
-
-              // CELL 3
-              _floatingCell(
-                top: 125,
-                bottom: null,
-                left: 35,
-                right: null,
-                size: 22,
-                delay: 1,
-              ),
-
-              // CELL 4
-              _floatingCell(
-                top: null,
-                bottom: 115,
-                left: null,
-                right: 45,
-                size: 25,
-                delay: 1.5,
-              ),
-            ],
-          ),
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(compact ? 18 : 28),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white.withValues(alpha: 0.96), const Color(0xFFE5F6E9)],
         ),
+        borderRadius: BorderRadius.circular(compact ? 24 : 30),
+        border: Border.all(color: const Color(0xFFE5F6E9)),
       ),
-    );
-  }
-
-  Widget _floatingCell({
-    required double? top,
-    required double? bottom,
-    required double? left,
-    required double? right,
-    required double size,
-    required double delay,
-  }) {
-    return AnimatedBuilder(
-      animation: _floatingController,
-
-      builder: (context, child) {
-        final movement =
-            math.sin((_floatingController.value * math.pi * 2) + delay) * 10;
-
-        return Positioned(
-          top: top != null ? top + movement : null,
-
-          bottom: bottom != null ? bottom - movement : null,
-
-          left: left,
-
-          right: right,
-
-          child: child!,
-        );
-      },
-
-      child: Container(
-        width: size,
-        height: size,
-
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-
-          color: Colors.white.withValues(alpha: 0.9),
-
-          border: Border.all(
-            color: primaryColor.withValues(alpha: 0.25),
-            width: 2,
-          ),
-
-          boxShadow: [
-            BoxShadow(
-              color: primaryColor.withValues(alpha: 0.15),
-
-              blurRadius: 12,
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [text, const SizedBox(height: 18), avatar],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(flex: 6, child: text),
+                const SizedBox(width: 24),
+                Expanded(flex: 4, child: avatar),
+              ],
             ),
-          ],
-        ),
-
-        child: Icon(
-          Icons.circle,
-          size: size * 0.35,
-          color: primaryColor.withValues(alpha: 0.65),
-        ),
-      ),
-    );
-  }
-
-  // ==================================================
-  // EXPLORE SECTION
-  // ==================================================
-
-  Widget _buildExploreSection() {
-    return Consumer<TopicController>(
-      builder: (context, topicController, child) {
-
-        final topics = topicController.topics;
-
-        // Tampilkan loading jika data masih diunduh
-        if (topicController.isLoading) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 100),
-            child: Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            ),
-          );
-        }
-
-        // Topik yang sudah memiliki progres tetapi skornya belum maksimal.
-        final continueTopics = topics.where((topic) {
-          final progress = ProgressController.getProgress(topic.title);
-          final isCompleted = LearningStatsController.isTopicCompleted(
-            topic.title,
-          );
-          return progress != null && !isCompleted;
-        }).toList();
-
-        final completedTopics = topics.where((topic) {
-          return LearningStatsController.isTopicCompleted(topic.title);
-        }).toList();
-
-        return Padding(
-          key: _exploreKey,
-          padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 35),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // ========================================
-                  // 1. CONTINUE LEARNING
-                  // ========================================
-
-                  Text(
-                    'Continue Learning',
-                    key: _learnKey,
-                    style: const TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pick up where you left off and keep exploring.',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.75),
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  _buildTopicGrid(
-                    topicList: continueTopics,
-                    emptyMessage: 'No topics to continue yet',
-                    emptyDescription: 'Start exploring biology to see your learning progress here.',
-                  ),
-
-                  const SizedBox(height: 48),
-
-                  // ========================================
-                  // 2. RECOMMENDED TOPICS
-                  // ========================================
-                  const Text(
-                    'Recommended Topics',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Discover new topics and expand your biology knowledge.',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.75),
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  FutureBuilder<List<BiologyTopic>>(
-                    future: _topicController.getTopics(),
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(32.0),
-                            child: CircularProgressIndicator(),
-                          ),
-                        );
-                      }
-
-                      if (snapshot.hasError) {
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16.0),
-                            child: Text(
-                              'Gagal memuat materi: ${snapshot.error}',
-                              style: const TextStyle(color: Colors.red),
-                            ),
-                          ),
-                        );
-                      }
-
-                      final liveTopics = snapshot.data ?? [];
-
-                      return _buildTopicGrid(
-                        topicList: liveTopics,
-                        emptyMessage: 'Belum ada topik materi biologi',
-                        emptyDescription: 'Materi biologi akan muncul di sini setelah dimuat dari server.',
-                      );
-                    },
-                  ),
-
-                  const SizedBox(height: 48),
-
-                  // ========================================
-                  // 3. COMPLETED LEARNING
-                  // ========================================
-                  const Text(
-                    'Completed Learning',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Review the biology topics you have completed.',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.75),
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  _buildTopicGrid(
-                    topicList: completedTopics,
-                    emptyMessage: 'No completed topics yet',
-                    emptyDescription: 'Complete a biology quiz to see your achievements here.',
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildTopicGrid({
-    required List<BiologyTopic> topicList,
-    required String emptyMessage,
-    required String emptyDescription,
-  }) {
-    if (topicList.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.95),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(
-          children: [
-            const Icon(
-              Icons.menu_book_outlined,
-              size: 40,
-              color: Color(0xFF166534),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              emptyMessage,
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF12372A),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              emptyDescription,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.black54, fontSize: 14),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-
-        int count = 3;
-
-        if (width < 700) {
-          count = 1;
-        } else if (width < 1000) {
-          count = 2;
-        }
-
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: count,
-            mainAxisExtent: 190,
-            crossAxisSpacing: 14,
-            mainAxisSpacing: 14,
-          ),
-          itemCount: topicList.length,
-          itemBuilder: (context, index) {
-            final topic = topicList[index];
-
-            return _TopicCard(
-              icon: _getTopicIcon(index),
-              title: topic.title,
-              description: topic.description,
-              topic: topic,
-              onTap: () async {
-            final navigator = Navigator.of(context);
-
-            setState(() {
-              _isLoading = true;
-            });
-
-            await Future.delayed(const Duration(milliseconds: 500));
-            if (!mounted) return;
-
-            setState(() {
-              _isLoading = false;
-            });
-
-            navigator.push(
-              MaterialPageRoute(
-                builder: (context) => TopicDetailPage(
-                  topic: topicList[index],
-                ),
-              ),
-            );
-          },
-            );
-          },
-        );
-      },
     );
   }
 }
 
-class _LearningStatCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String value;
-  final String subtitle;
-  final Color color;
-  final double? progress;
+/// Avatar melayang. State hover & animasi hidup di sini saja, sehingga tidak
+/// membangun ulang seluruh dashboard (penyebab refetch API di versi lama).
+class _HeroAvatar extends StatefulWidget {
+  const _HeroAvatar({
+    required this.avatarIndex,
+    required this.photoBytes,
+    required this.height,
+  });
 
-  const _LearningStatCard({
+  final int avatarIndex;
+  final Uint8List? photoBytes;
+  final double height;
+
+  @override
+  State<_HeroAvatar> createState() => _HeroAvatarState();
+}
+
+class _HeroAvatarState extends State<_HeroAvatar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _float = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 3),
+  )..repeat();
+
+  bool _hovered = false;
+
+  @override
+  void dispose() {
+    _float.dispose();
+    super.dispose();
+  }
+
+  Widget _cell(Alignment alignment, double size, double phase) {
+    return AnimatedBuilder(
+      animation: _float,
+      builder: (context, child) {
+        final dy = math.sin(_float.value * math.pi * 2 + phase) * 8;
+        return Align(
+          alignment: alignment,
+          child: Transform.translate(offset: Offset(0, dy), child: child),
+        );
+      },
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.white.withValues(alpha: 0.9),
+          border: Border.all(
+            color: DashboardPage.primaryColor.withValues(alpha: 0.25),
+            width: 2,
+          ),
+        ),
+        child: Icon(
+          Icons.circle,
+          size: size * 0.35,
+          color: DashboardPage.primaryColor.withValues(alpha: 0.65),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = widget.height;
+    final glow = h * 0.64;
+    final radius = h * 0.18;
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: SizedBox(
+        height: h,
+        child: AnimatedScale(
+          scale: _hovered ? 1.06 : 1.0,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Container(
+                width: glow,
+                height: glow,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.9),
+                  boxShadow: [
+                    BoxShadow(
+                      color: DashboardPage.primaryColor
+                          .withValues(alpha: _hovered ? 0.25 : 0.12),
+                      blurRadius: 30,
+                    ),
+                  ],
+                ),
+              ),
+              BioVerseAvatar(
+                avatarIndex: widget.avatarIndex,
+                photoBytes: widget.photoBytes,
+                radius: radius,
+              ),
+              _cell(const Alignment(0.8, -0.7), h * 0.09, 0),
+              _cell(const Alignment(-0.8, 0.6), h * 0.07, 1.2),
+              _cell(const Alignment(-0.9, -0.3), h * 0.05, 2.4),
+              _cell(const Alignment(0.75, 0.75), h * 0.06, 3.6),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================================
+// STATISTIK
+// ======================================================================
+class _Stats extends StatelessWidget {
+  const _Stats({required this.compact});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'YOUR LEARNING PROGRESS',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+            letterSpacing: 1.4,
+          ),
+        ),
+        const SizedBox(height: 12),
+        ValueListenableBuilder<int>(
+          valueListenable: LearningStatsController.changes,
+          builder: (context, _, _) {
+            final s = LearningStatsController.stats;
+            final cards = [
+              _StatCard(
+                compact: compact,
+                icon: Icons.bolt_rounded,
+                title: 'Total XP',
+                value: '${s.totalXp}',
+                subtitle: 'Experience Points earned',
+                color: const Color(0xFFFFC857),
+              ),
+              _StatCard(
+                compact: compact,
+                icon: Icons.local_fire_department_rounded,
+                title: 'Streak',
+                value: '${s.streak} hari',
+                subtitle: 'Keep learning every day',
+                color: const Color(0xFFFF8A65),
+              ),
+              _StatCard(
+                compact: compact,
+                icon: Icons.workspace_premium_rounded,
+                title: 'Level ${s.level}',
+                value: '${s.xpInCurrentLevel}/${s.xpForNextLevel}',
+                subtitle: '${s.completedQuizzes} quizzes completed',
+                color: const Color(0xFF66BB6A),
+                progress: s.levelProgress,
+              ),
+            ];
+
+            // IntrinsicHeight: agar ketiga kartu sama tinggi tanpa memaksa
+            // tinggi tak terbatas di dalam area scroll.
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    if (i > 0) SizedBox(width: compact ? 8 : 14),
+                    Expanded(child: cards[i]),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.compact,
     required this.icon,
     required this.title,
     required this.value,
@@ -1115,73 +503,80 @@ class _LearningStatCard extends StatelessWidget {
     this.progress,
   });
 
+  final bool compact;
+  final IconData icon;
+  final String title;
+  final String value;
+  final String subtitle;
+  final Color color;
+  final double? progress;
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 170),
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(compact ? 12 : 20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(compact ? 16 : 20),
         border: Border.all(color: const Color(0xFFE1EFE4)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF12372A).withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: compact ? 32 : 42,
+                height: compact ? 32 : 42,
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: color, size: 24),
+                child: Icon(icon, color: color, size: compact ? 19 : 24),
               ),
-              const Spacer(),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: Color(0xFF64748B),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+              if (!compact) ...[
+                const Spacer(),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Color(0xFF64748B),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
-          const SizedBox(height: 18),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Color(0xFF12372A),
-              fontSize: 25,
-              fontWeight: FontWeight.w800,
+          SizedBox(height: compact ? 10 : 16),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                color: DashboardPage.darkColor,
+                fontSize: compact ? 18 : 25,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 3),
           Text(
-            subtitle,
-            style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
+            compact ? title : subtitle,
+            maxLines: compact ? 1 : 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: const Color(0xFF64748B), fontSize: compact ? 11 : 11.5),
           ),
           if (progress != null) ...[
-            const SizedBox(height: 12),
+            SizedBox(height: compact ? 8 : 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: LinearProgressIndicator(
                 value: progress!.clamp(0.0, 1.0),
                 minHeight: 6,
                 backgroundColor: const Color(0xFFE8F1E9),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  Color(0xFF166534),
-                ),
+                valueColor: const AlwaysStoppedAnimation<Color>(DashboardPage.primaryColor),
               ),
             ),
           ],
@@ -1191,639 +586,500 @@ class _LearningStatCard extends StatelessWidget {
   }
 }
 
-// ======================================================
-// TOPIC CARD
-// ======================================================
+// ======================================================================
+// DAFTAR MATERI
+// ======================================================================
+class _TopicSections extends StatelessWidget {
+  const _TopicSections({required this.width});
 
-class _TopicCard extends StatefulWidget {
-  final IconData icon;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<TopicController>();
+    final compact = width < 560;
+
+    if (controller.isLoading && controller.topics.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.96),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: const BioLoader(size: 54, label: 'Memuat materi...'),
+          ),
+        ),
+      );
+    }
+
+    if (controller.errorMessage != null && controller.topics.isEmpty) {
+      return _MessageBox(
+        icon: Icons.cloud_off_rounded,
+        title: 'Materi belum bisa dimuat',
+        message: controller.errorMessage!,
+        actionLabel: 'Coba lagi',
+        onAction: controller.fetchTopics,
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        ProgressController.changes,
+        LearningStatsController.changes,
+        BookmarkController.bookmarkedTopicTitles,
+      ]),
+      builder: (context, _) {
+        final topics = controller.topics;
+        final inProgress = topics.where((t) {
+          return ProgressController.getProgress(t.title) != null &&
+              !LearningStatsController.isTopicCompleted(t.title);
+        }).toList();
+        final completed = topics
+            .where((t) => LearningStatsController.isTopicCompleted(t.title))
+            .toList();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Reveal(child: _SectionHeader(
+              title: 'Continue Learning',
+              subtitle: 'Pick up where you left off and keep exploring.',
+              compact: compact,
+            )),
+            Reveal(child: _TopicGrid(
+              topics: inProgress,
+              width: width,
+              emptyTitle: 'Belum ada materi yang sedang dipelajari',
+              emptyMessage: 'Mulai satu topik dan progresmu akan muncul di sini.',
+            )),
+            SizedBox(height: compact ? 28 : 40),
+            Reveal(child: _SectionHeader(
+              title: 'Recommended Topics',
+              subtitle: 'Discover new topics and expand your biology knowledge.',
+              compact: compact,
+            )),
+            Reveal(child: _TopicGrid(
+              topics: topics,
+              width: width,
+              emptyTitle: 'Belum ada topik materi biologi',
+              emptyMessage: 'Materi akan muncul di sini setelah dimuat dari server.',
+            )),
+            SizedBox(height: compact ? 28 : 40),
+            Reveal(child: _SectionHeader(
+              title: 'Completed Learning',
+              subtitle: 'Review the biology topics you have completed.',
+              compact: compact,
+            )),
+            Reveal(child: _TopicGrid(
+              topics: completed,
+              width: width,
+              emptyTitle: 'Belum ada topik yang selesai',
+              emptyMessage: 'Selesaikan kuis untuk melihat pencapaianmu di sini.',
+            )),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.title,
+    required this.subtitle,
+    required this.compact,
+  });
+
   final String title;
-  final String description;
-  final VoidCallback? onTap;
-  final BiologyTopic topic;
+  final String subtitle;
+  final bool compact;
 
-  const _TopicCard({
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: compact ? 22 : 28,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+              letterSpacing: -0.4,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.75),
+              fontSize: compact ? 13 : 15,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MessageBox extends StatelessWidget {
+  const _MessageBox({
     required this.icon,
     required this.title,
-    required this.description,
-    required this.topic,
-    this.onTap,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
   });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 38, color: DashboardPage.primaryColor),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: DashboardPage.darkColor,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.black54, fontSize: 13.5),
+          ),
+          if (onAction != null) ...[
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: onAction,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(actionLabel ?? 'Coba lagi'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TopicGrid extends StatelessWidget {
+  const _TopicGrid({
+    required this.topics,
+    required this.width,
+    required this.emptyTitle,
+    required this.emptyMessage,
+  });
+
+  final List<BiologyTopic> topics;
+  final double width;
+  final String emptyTitle;
+  final String emptyMessage;
+
+  @override
+  Widget build(BuildContext context) {
+    if (topics.isEmpty) {
+      return _MessageBox(
+        icon: Icons.menu_book_outlined,
+        title: emptyTitle,
+        message: emptyMessage,
+      );
+    }
+
+    final compact = width < 560;
+    final columns = width < 640 ? 1 : (width < 1000 ? 2 : 3);
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        mainAxisExtent: compact ? 114 : 216,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: compact ? 10 : 14,
+      ),
+      itemCount: topics.length,
+      itemBuilder: (context, index) => _TopicCard(
+        topic: topics[index],
+        compact: compact,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => TopicDetailPage(topic: topics[index])),
+        ),
+      ),
+    );
+  }
+}
+
+class _TopicCard extends StatefulWidget {
+  const _TopicCard({
+    required this.topic,
+    required this.compact,
+    required this.onTap,
+  });
+
+  final BiologyTopic topic;
+  final bool compact;
+  final VoidCallback onTap;
 
   @override
   State<_TopicCard> createState() => _TopicCardState();
 }
 
 class _TopicCardState extends State<_TopicCard> {
-  bool hovered = false;
-
-  static const Color primaryColor = Color(0xFF166534);
-  static const Color darkColor = Color(0xFF12372A);
-
-  @override
-  Widget build(BuildContext context) {
-    final progress = ProgressController.getProgress(widget.topic.title);
-
-    return ValueListenableBuilder<List<String>>(
-      valueListenable:
-          bookmark_controller.BookmarkController.bookmarkedTopicTitles,
-      builder: (context, bookmarkedList, _) {
-        final isSaved = bookmarkedList.contains(widget.topic.title);
-
-        return MouseRegion(
-          onEnter: (_) {
-            setState(() {
-              hovered = true;
-            });
-          },
-          onExit: (_) {
-            setState(() {
-              hovered = false;
-            });
-          },
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              transform: Matrix4.translationValues(0, hovered ? -4 : 0, 0),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.95),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: hovered
-                      ? primaryColor.withValues(alpha: 0.4)
-                      : const Color(0xFFE3ECE5),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: primaryColor.withValues(
-                      alpha: hovered ? 0.12 : 0.03,
-                    ),
-                    blurRadius: hovered ? 16 : 10,
-                    offset: Offset(0, hovered ? 8 : 4),
-                  ),
-                ],
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-              top: -6,
-              right: 30,
-              child: IconButton(
-                icon: const Icon(
-                  Icons.share_outlined,
-                  color: Colors.grey,
-                  size: 19,
-                ),
-                tooltip: 'Bagikan Materi',
-                onPressed: () {
-                  SharePlus.instance.share(
-                    ShareParams(
-                      text:
-                          'Yuk pelajari materi "${widget.topic.title}" di aplikasi BioVerse!\n\n${widget.topic.description}',
-                      subject: widget.topic.title,
-                    ),
-                  );
-                },
-              ),
-            ),
-                  Positioned(
-                    top: -6,
-                    right: -6,
-                    child: IconButton(
-                      icon: Icon(
-                        isSaved
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                        color: isSaved ? primaryColor : Colors.grey,
-                        size: 20,
-                      ),
-                      onPressed: () {
-                        bookmark_controller.BookmarkController.toggleBookmark(
-                          widget.topic.title,
-                        );
-                      },
-                    ),
-                  ),
-
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Icon(widget.icon, color: primaryColor, size: 38),
-                      const SizedBox(width: 10),
-                      Text(
-                        widget.title,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: darkColor,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.description,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          height: 1.35,
-                          color: Color(0xFF68766D),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE8F5EC),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              widget.topic.category.toUpperCase(),
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
-                                color: primaryColor,
-                              ),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.blue.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              widget.topic.level,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF1E88E5),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (progress != null) ...[
-                        const SizedBox(height: 10),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: LinearProgressIndicator(
-                            value: progress.percentage,
-                            minHeight: 5,
-                            backgroundColor: Colors.grey.shade200,
-                            valueColor: const AlwaysStoppedAnimation<Color>(
-                              primaryColor,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _ProfileMenu extends StatefulWidget {
-  final String userName;
-  final VoidCallback onLogout;
-  final Future<void> Function() onProfileUpdated;
-
-  const _ProfileMenu({
-    required this.userName,
-    required this.onLogout,
-    required this.onProfileUpdated,
-  });
-
-  @override
-  State<_ProfileMenu> createState() => _ProfileMenuState();
-}
-
-class _ProfileMenuState extends State<_ProfileMenu> {
-  static const Color primaryColor = Color(0xFF166534);
-  static const Color darkColor = Color(0xFF12372A);
-
-  bool _isOpen = false;
-  OverlayEntry? _overlayEntry;
-
-  final List<Map<String, dynamic>> menuItems = [
-    {'title': 'Edit Profile', 'icon': Icons.person_outline, 'route': 'profile'},
-    {
-      'title': 'My Progress',
-      'icon': Icons.insights_outlined,
-      'route': 'progress',
-    },
-    {
-      'title': 'Bookmarks',
-      'icon': Icons.bookmark_outline_rounded,
-      'route': 'bookmarks',
-    },
-    {
-      'title': 'Achievements',
-      'icon': Icons.workspace_premium_outlined,
-      'route': 'achievements',
-    },
-  ];
-
-  // ==================================================
-  // BUKA DROPDOWN
-  // ==================================================
-
-  void _showMenu() {
-    final renderBox = context.findRenderObject() as RenderBox;
-
-    final position = renderBox.localToGlobal(Offset.zero);
-
-    _overlayEntry = OverlayEntry(
-      builder: (context) {
-        return Positioned(
-          top: position.dy + renderBox.size.height + 8,
-          left: position.dx + renderBox.size.width - 270,
-
-          child: Material(color: Colors.transparent, child: _buildDropdown()),
-        );
-      },
-    );
-
-    Overlay.of(context).insert(_overlayEntry!);
-
-    setState(() {
-      _isOpen = true;
-    });
-  }
-
-  // ==================================================
-  // TUTUP DROPDOWN
-  // ==================================================
-
-  void _hideMenu() {
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-
-    if (mounted) {
-      setState(() {
-        _isOpen = false;
-      });
-    }
-  }
-
-  // ==================================================
-  // DROPDOWN
-  // ==================================================
-
-  Widget _buildDropdown() {
-    return Container(
-      width: 500,
-
-      constraints: const BoxConstraints(maxHeight: 430),
-
-      decoration: BoxDecoration(
-        color: Colors.white,
-
-        borderRadius: BorderRadius.circular(16),
-
-        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
-
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.15),
-
-            blurRadius: 25,
-
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-
-        children: [
-          // ==========================================
-          // PROFILE HEADER
-          // ==========================================
-
-          Padding(
-            padding: const EdgeInsets.all(18),
-
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 25,
-
-                  backgroundColor: primaryColor,
-
-                  child: Text(
-                    widget.userName.isNotEmpty
-                        ? widget.userName[0].toUpperCase()
-                        : 'U',
-
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-
-                const SizedBox(width: 12),
-
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-
-                    children: [
-                      Text(
-                        widget.userName,
-
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: darkColor,
-                        ),
-                      ),
-
-                      const SizedBox(height: 3),
-
-                      const Text(
-                        'Biology Explorer',
-
-                        style: TextStyle(fontSize: 12, color: Colors.black54),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const Divider(height: 1),
-
-          // ==========================================
-          // LISTVIEW BUILDER
-          // ==========================================
-          SizedBox(
-            height: 220,
-
-            child: ListView.builder(
-              padding: EdgeInsets.zero,
-
-              itemCount: menuItems.length,
-
-              itemBuilder: (context, index) {
-                final item = menuItems[index];
-
-                return _ProfileMenuItem(
-                  title: item['title'],
-                  icon: item['icon'],
-
-                  onTap: () async {
-                    _hideMenu();
-
-                    final route = item['route'];
-
-                    if (route == 'profile') {
-                      final result = await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const UserProfilePage(),
-                        ),
-                      );
-                      if (!mounted) return;
-                      setState(() {});
-                      if (result == true) {
-                        await widget.onProfileUpdated();
-                      }
-                    } else if (route == 'progress') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ProgressPage()),
-                      );
-                    } else if (route == 'bookmarks') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const BookmarkPage()),
-                      );
-                    } else if (route == 'achievements') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const AchievementPage(),
-                        ),
-                      );
-                    }
-                  },
-                );
-              },
-            ),
-          ),
-
-          const Divider(height: 1),
-
-          // ==========================================
-          // LOGOUT
-          // ==========================================
-          _ProfileMenuItem(
-            title: 'Logout',
-            icon: Icons.logout,
-            danger: true,
-
-            onTap: () {
-              _hideMenu();
-              widget.onLogout();
-            },
-          ),
-
-          const SizedBox(height: 6),
-        ],
+  void _share() {
+    SharePlus.instance.share(
+      ShareParams(
+        text:
+            'Yuk pelajari materi "${widget.topic.title}" di aplikasi BioVerse!\n\n${widget.topic.description}',
+        subject: widget.topic.title,
       ),
     );
   }
 
-  // ==================================================
-  // PROFILE BUTTON
-  // ==================================================
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(30),
-
-      onTap: () {
-        if (_isOpen) {
-          _hideMenu();
-        } else {
-          _showMenu();
-        }
-      },
-
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-
-        decoration: BoxDecoration(
-          color: primaryColor.withValues(alpha: 0.08),
-
-          borderRadius: BorderRadius.circular(30),
+  Widget _chips() {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        _Chip(
+          widget.topic.category.toUpperCase(),
+          bg: const Color(0xFFE8F5EC),
+          fg: DashboardPage.primaryColor,
         ),
-
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-
-          children: [
-            CircleAvatar(
-              radius: 16,
-
-              backgroundColor: primaryColor,
-
-              child: Text(
-                widget.userName.isNotEmpty
-                    ? widget.userName[0].toUpperCase()
-                    : 'U',
-
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-
-            const SizedBox(width: 9),
-
-            Text(
-              widget.userName,
-
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                color: darkColor,
-              ),
-            ),
-
-            const SizedBox(width: 5),
-
-            AnimatedRotation(
-              turns: _isOpen ? 0.5 : 0,
-
-              duration: const Duration(milliseconds: 200),
-
-              child: const Icon(Icons.keyboard_arrow_down, size: 20),
-            ),
-          ],
+        _Chip(
+          widget.topic.level,
+          bg: Colors.blue.withValues(alpha: 0.1),
+          fg: const Color(0xFF1E88E5),
         ),
-      ),
+      ],
     );
   }
 
   @override
-  void dispose() {
-    _overlayEntry?.remove();
-    _overlayEntry = null;
-
-    super.dispose();
-  }
-}
-
-// ======================================================
-// PROFILE MENU ITEM
-// ======================================================
-
-class _ProfileMenuItem extends StatefulWidget {
-  final String title;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool danger;
-
-  const _ProfileMenuItem({
-    required this.title,
-    required this.icon,
-    required this.onTap,
-    this.danger = false,
-  });
-
-  @override
-  State<_ProfileMenuItem> createState() => _ProfileMenuItemState();
-}
-
-class _ProfileMenuItemState extends State<_ProfileMenuItem> {
-  bool hovered = false;
-
-  static const Color primaryColor = Color(0xFF166534);
-
-  @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) {
-        setState(() {
-          hovered = true;
-        });
-      },
+    final topic = widget.topic;
+    final progress = ProgressController.getProgress(topic.title);
+    final saved = BookmarkController.isBookmarked(topic.title);
+    final compact = widget.compact;
+    final visual = topicVisual(topic);
 
-      onExit: (_) {
-        setState(() {
-          hovered = false;
-        });
-      },
+    final actions = [
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+        tooltip: 'Bagikan materi',
+        icon: const Icon(Icons.share_outlined, color: Colors.grey, size: 19),
+        onPressed: _share,
+      ),
+      IconButton(
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+        tooltip: saved ? 'Hapus bookmark' : 'Simpan materi',
+        icon: Icon(
+          saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+          color: saved ? DashboardPage.primaryColor : Colors.grey,
+          size: 21,
+        ),
+        onPressed: () => BookmarkController.toggleBookmark(topic.title),
+      ),
+    ];
 
-      child: InkWell(
-        onTap: widget.onTap,
+    final progressBar = progress == null
+        ? null
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: progress.percentage.clamp(0.0, 1.0),
+              minHeight: 5,
+              backgroundColor: Colors.grey.shade200,
+              valueColor: const AlwaysStoppedAnimation<Color>(DashboardPage.primaryColor),
+            ),
+          );
 
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-
-          color: hovered
-              ? primaryColor.withValues(alpha: 0.07)
-              : Colors.transparent,
-
-          child: Row(
+    final content = compact
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(
-                widget.icon,
-
-                size: 20,
-
-                color: widget.danger ? Colors.red.shade600 : primaryColor,
-              ),
-
-              const SizedBox(width: 13),
-
-              Text(
-                widget.title,
-
-                style: TextStyle(
-                  fontSize: 14,
-
-                  fontWeight: FontWeight.w500,
-
-                  color: widget.danger ? Colors.red.shade600 : Colors.black87,
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: visual.color.withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(14),
                 ),
+                child: Icon(visual.icon, color: visual.color, size: 26),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      topic.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: DashboardPage.darkColor,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      topic.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.3,
+                        color: Color(0xFF68766D),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    _chips(),
+                    if (progressBar != null) ...[
+                      const SizedBox(height: 7),
+                      progressBar,
+                    ],
+                  ],
+                ),
+              ),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: actions,
               ),
             ],
-          ),
+          )
+        : Stack(
+            children: [
+              Positioned(
+                top: -8,
+                right: -8,
+                child: Row(children: actions),
+              ),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(visual.icon, color: visual.color, size: 38),
+                  const SizedBox(height: 8),
+                  Text(
+                    topic.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: DashboardPage.darkColor,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    topic.description,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      height: 1.35,
+                      color: Color(0xFF68766D),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.center,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        _Chip(
+                          topic.category.toUpperCase(),
+                          bg: const Color(0xFFE8F5EC),
+                          fg: DashboardPage.primaryColor,
+                        ),
+                        _Chip(
+                          topic.level,
+                          bg: Colors.blue.withValues(alpha: 0.1),
+                          fg: const Color(0xFF1E88E5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (progressBar != null) ...[
+                    const SizedBox(height: 10),
+                    progressBar,
+                  ],
+                ],
+              ),
+            ],
+          );
+
+    return Pressable(
+      onTap: widget.onTap,
+      hoverScale: 1.015,
+      pressScale: 0.975,
+      hoverLift: 3,
+      child: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 18,
+          vertical: compact ? 8 : 18,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.96),
+          borderRadius: BorderRadius.circular(compact ? 16 : 20),
+          border: Border.all(color: const Color(0xFFE3ECE5), width: 1.5),
+        ),
+        child: content,
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.label, {required this.bg, required this.fg});
+
+  final String label;
+  final Color bg;
+  final Color fg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
+          color: fg,
         ),
       ),
     );

@@ -1,68 +1,108 @@
+"""Skema request/response API BioVerse (Pydantic v2)."""
 from __future__ import annotations
+
 from datetime import datetime
-from typing import Optional
-from pydantic import BaseModel, EmailStr, Field
+from typing import Any, Optional
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+# Jumlah avatar bawaan di Flutter (assets/image/avatars/avatar_1..7.png).
+MAX_AVATAR_INDEX = 6
 
 
 # ==========================================
-# SCHEMA UNTUK MATERI
-# (Field diselaraskan dengan BiologyTopic.fromJson di Flutter)
+# MATERI  (field diselaraskan dengan BiologyTopic.fromJson di Flutter)
 # ==========================================
 class MateriBase(BaseModel):
-    judul: str
+    judul: str = Field(..., min_length=1, max_length=150)
     deskripsi: Optional[str] = ""
-    kategori: Optional[str] = "General"
-    level: Optional[str] = "Beginner"
-    konten: str
-    video_id: Optional[str] = None
+    kategori: Optional[str] = Field(default="General", max_length=50)
+    level: Optional[str] = Field(default="Beginner", max_length=50)
+    konten: str = Field(..., min_length=1)
+    video_id: Optional[str] = Field(default=None, max_length=100)
 
 
 class MateriCreate(MateriBase):
     pass
 
 
-class MateriOut(MateriBase):
-    id: int
-
-    class Config:
-        from_attributes = True
+class MateriUpdate(BaseModel):
+    judul: Optional[str] = Field(default=None, min_length=1, max_length=150)
+    deskripsi: Optional[str] = None
+    kategori: Optional[str] = Field(default=None, max_length=50)
+    level: Optional[str] = Field(default=None, max_length=50)
+    konten: Optional[str] = Field(default=None, min_length=1)
+    video_id: Optional[str] = Field(default=None, max_length=100)
 
 
 class MateriResponse(MateriBase):
-    id: int
-    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
 
-    class Config:
-        from_attributes = True
+    id: int
+    created_at: Optional[datetime] = None
+
+    detail_interaktif: Optional[dict[str, Any]] = None
 
 
 # ==========================================
-# SCHEMA UNTUK USER & AUTENTIKASI
+# USER & AUTENTIKASI
 # ==========================================
 class UserCreate(BaseModel):
-    nama: str
+    nama: str = Field(..., min_length=1, max_length=100)
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=6, max_length=128)
+
+    @field_validator("nama")
+    @classmethod
+    def _strip_nama(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Nama tidak boleh kosong")
+        return value
 
 
 class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     nama: str
-    email: EmailStr
+    email: str  # str (bukan EmailStr) agar data lama yang tidak ketat tetap bisa dibaca
     role: str
     is_active: bool
-
-    class Config:
-        from_attributes = True
+    avatar_index: int = 0
 
 
-class UserResponse(BaseModel):
+class UserUpdate(BaseModel):
+    nama: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    avatar_index: Optional[int] = Field(default=None, ge=0, le=MAX_AVATAR_INDEX)
+
+    @field_validator("nama")
+    @classmethod
+    def _strip_nama(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise ValueError("Nama tidak boleh kosong")
+        return value
+
+
+class UserMe(BaseModel):
+    """Profil pengguna yang sedang login.
+
+    Beberapa alias (`name`, `username`, `avatarIndex`) sengaja disertakan agar
+    kompatibel dengan versi aplikasi Flutter yang lama maupun yang baru.
+    """
+
     id: int
+    nama: str
+    name: str
     username: str
     email: str
-
-    class Config:
-        from_attributes = True
+    role: str
+    xp: int
+    avatar_index: int
+    avatarIndex: int
 
 
 class UserLogin(BaseModel):
@@ -75,41 +115,55 @@ class Token(BaseModel):
     token_type: str
 
 
-# ==========================================
-# SCHEMA UNTUK SCORE & LEADERBOARD
-# ==========================================
-class ScoreSubmit(BaseModel):
-    user_id: int
-    skor: int
+class GoogleLoginRequest(BaseModel):
+    id_token: str = Field(..., min_length=10)
 
 
+class PasswordResetRequest(BaseModel):
+    email: EmailStr
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+# ==========================================
+# SCORE & LEADERBOARD
+# ==========================================
 class ScoreCreate(BaseModel):
-    kategori_quiz: str
-    skor: int
+    skor: int = Field(..., ge=0, le=100_000)
+    kategori_quiz: Optional[str] = Field(default=None, max_length=100)
 
 
 class ScoreOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     user_id: int
-    kategori_quiz: str
+    kategori_quiz: Optional[str] = None
     skor: int
-    created_at: datetime
+    created_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
+
+class LeaderboardEntry(BaseModel):
+    rank: int
+    user_id: int
+    nama: str
+    total_score: int
 
 
 # ==========================================
-# SCHEMA UNTUK BIOBOT AI TUTOR
-# (Digabung dengan validasi Field dari schemas_teman.py)
+# BIOBOT AI TUTOR
 # ==========================================
 class AITutorRequest(BaseModel):
     pertanyaan: str = Field(..., min_length=1, max_length=2000)
 
 
-# Alias agar tetap kompatibel jika ada kode yang memanggil TutorRequest
+# Alias agar kode lama yang memanggil TutorRequest tetap jalan.
 TutorRequest = AITutorRequest
 
 
 class TutorResponse(BaseModel):
+    status: str
+    pertanyaan: str
     jawaban: str

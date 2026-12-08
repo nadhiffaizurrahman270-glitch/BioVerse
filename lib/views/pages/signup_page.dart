@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/bio_logo.dart';
 import '../widgets/cell_background.dart';
 import '../../services/auth_service.dart';
 
@@ -130,13 +131,17 @@ class _SignUpPageState extends State<SignUpPage> {
             child: CellBackground(),
           ),
 
-          Center(
+          SafeArea(child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
 
               child: Container(
-                width: 440,
-                padding: const EdgeInsets.all(40),
+                width: (MediaQuery.sizeOf(context).width - 40)
+                    .clamp(0.0, 440.0)
+                    .toDouble(),
+                padding: EdgeInsets.all(
+                  MediaQuery.sizeOf(context).width < 400 ? 22 : 40,
+                ),
 
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.96),
@@ -156,21 +161,7 @@ class _SignUpPageState extends State<SignUpPage> {
 
                   children: [
                     // LOGO
-                    Container(
-                      width: 60,
-                      height: 60,
-
-                      decoration: BoxDecoration(
-                        color: primaryColor,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-
-                      child: const Icon(
-                        Icons.person_add_alt_1,
-                        color: Colors.white,
-                        size: 30,
-                      ),
-                    ),
+                    const BioLogo(size: 76),
 
                     const SizedBox(height: 20),
 
@@ -206,6 +197,10 @@ class _SignUpPageState extends State<SignUpPage> {
 
                     TextField(
                       controller: _nameController,
+                      keyboardType: TextInputType.name,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.newUsername],
                       decoration: _inputDecoration(
                         hint: 'Enter your username',
                         icon: Icons.person_outline,
@@ -221,7 +216,13 @@ class _SignUpPageState extends State<SignUpPage> {
 
                     TextField(
                       controller: _emailController,
+                      // Keyboard Gmail/email: tombol @ dan .com tersedia.
                       keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textCapitalization: TextCapitalization.none,
 
                       decoration: _inputDecoration(
                         hint: 'Enter your email',
@@ -239,6 +240,9 @@ class _SignUpPageState extends State<SignUpPage> {
                     TextField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
+                      keyboardType: TextInputType.visiblePassword,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.newPassword],
 
                       decoration: _inputDecoration(
                         hint: 'Create a password',
@@ -270,6 +274,11 @@ class _SignUpPageState extends State<SignUpPage> {
                     TextField(
                       controller: _confirmPasswordController,
                       obscureText: _obscureConfirmPassword,
+                      keyboardType: TextInputType.visiblePassword,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) {
+                        if (!_isLoading) _handleSignUp();
+                      },
 
                       decoration: _inputDecoration(
                         hint: 'Confirm your password',
@@ -387,7 +396,7 @@ class _SignUpPageState extends State<SignUpPage> {
                 ),
               ),
             ),
-          ),
+          )),
         ],
       ),
     );
