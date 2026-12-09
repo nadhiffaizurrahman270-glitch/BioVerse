@@ -48,8 +48,7 @@ app.*.map.json
 .widget_preview/
 
 # Environment & secrets
-# Root .env sengaja TIDAK diabaikan karena dipakai sebagai asset Flutter.
-# File .env backend berisi password database + API key, jangan pernah di-commit.
+# File .env berisi password database + API key, jangan pernah di-commit.
 backend/.env
 
 # Python backend

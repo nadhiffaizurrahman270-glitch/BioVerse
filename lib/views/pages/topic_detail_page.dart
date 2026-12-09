@@ -7,6 +7,8 @@ import '../../models/quiz_question.dart';
 import '../../controllers/progress_controller.dart';
 import '../../controllers/learning_stats_controller.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+import '../../services/api_service.dart';
+import '../widgets/topic_icon.dart';
 import 'login_page.dart';
 
 class TopicDetailPage extends StatefulWidget {
@@ -33,9 +35,16 @@ class _TopicDetailPageState extends State<TopicDetailPage> {
   int score = 0;
   bool answered = false;
   bool quizFinished = false;
+  List<QuizQuestion> _apiQuestions = [];
+  bool _loadingQuestions = true;
+  
 
 List<QuizQuestion> get questions {
-  // 1. Cek data dari quizData bawaan jika ada
+if (_apiQuestions.isNotEmpty) {
+    return _apiQuestions;
+  }
+
+  // 1. Cadangan: cek data dari quizData bawaan jika offline
   final listSoal = quizData[widget.topic.title] ?? [];
   if (listSoal.isNotEmpty) {
     return listSoal;
@@ -151,6 +160,14 @@ List<QuizQuestion> get questions {
         totalQuestions: questions.length,
       );
 
+      // Kirim skor ke server (leaderboard). Best effort: gagal = tetap lokal.
+      if (!widget.isGuest) {
+        ApiService().submitScore(
+          score: score * 10,
+          category: widget.topic.title,
+        );
+      }
+
       if (!mounted) return;
 
       setState(() {
@@ -233,7 +250,7 @@ List<QuizQuestion> get questions {
   @override
   void initState() {
     super.initState();
-    // Inisialisasi video jika videoId tersedia
+    _loadQuestionsFromApi();
     if (widget.topic.videoId != null && widget.topic.videoId!.isNotEmpty) {
       _youtubeController = YoutubePlayerController.fromVideoId(
         videoId: widget.topic.videoId!,
@@ -245,6 +262,22 @@ List<QuizQuestion> get questions {
           loop: false,
         ),
       );
+    }
+  }
+
+  Future<void> _loadQuestionsFromApi() async {
+    try {
+      final fetched = await ApiService().fetchQuestions(widget.topic.id);
+      if (!mounted) return;
+      setState(() {
+        _apiQuestions = fetched;
+        _loadingQuestions = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingQuestions = false;
+      });
     }
   }
 
@@ -284,7 +317,15 @@ List<QuizQuestion> get questions {
                   const SizedBox(height: 24),
                   _buildVideoSection(),
                   const SizedBox(height: 24),
-                  if (questions.isNotEmpty) _buildQuiz(),
+                  if (_loadingQuestions)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: CircularProgressIndicator(),
+                      ),
+                    )
+                  else if (questions.isNotEmpty)
+                    _buildQuiz(),
                 ],
               ),
             ),
@@ -294,24 +335,7 @@ List<QuizQuestion> get questions {
     );
   }
 
-  IconData _topicIcon() {
-    final title = widget.topic.title.toLowerCase();
-
-    if (title.contains('dna') || title.contains('genetic')) {
-      return Icons.biotech_rounded;
-    }
-    if (title.contains('cell')) return Icons.bubble_chart_rounded;
-    if (title.contains('virus')) return Icons.coronavirus_outlined;
-    if (title.contains('ecosystem') || title.contains('life')) {
-      return Icons.eco_rounded;
-    }
-    if (title.contains('photosynthesis')) return Icons.wb_sunny_rounded;
-    if (title.contains('biodiversity')) return Icons.public_rounded;
-    if (title.contains('human body anatomy')) {
-      return Icons.accessibility_new_rounded;
-    }
-    return Icons.menu_book_rounded;
-  }
+  IconData _topicIcon() => topicVisual(widget.topic).icon;
 
   Widget _buildHeader() {
     return Container(
@@ -430,37 +454,139 @@ List<QuizQuestion> get questions {
     );
   }
 
-  Widget _buildBiologyIllustration() {
+  String _resolveVisualType() {
+    final fromDb =
+        widget.topic.detailInteraktif?['visual_type']?.toString().toLowerCase();
+    if (fromDb != null && fromDb.isNotEmpty) return fromDb;
+
     final title = widget.topic.title.toLowerCase();
+    final cat = widget.topic.category.toLowerCase();
+    if (title.contains('tumbuhan') || title.contains('dinding sel')) {
+      return 'plant_cell';
+    }
+    if (title.contains('mitosis') || title.contains('pembelahan')) {
+      return 'mitosis';
+    }
+    if (title.contains('mendel') || title.contains('pewarisan')) {
+      return 'mendel';
+    }
+    if (title.contains('crispr') || title.contains('rekayasa')) {
+      return 'crispr';
+    }
+    if (title.contains('dna') || cat.contains('genetika')) {
+      return 'dna';
+    }
+    if (title.contains('peredaran') || title.contains('jantung')) {
+      return 'heart';
+    }
+    if (title.contains('pernapasan') || title.contains('gas')) {
+      return 'lungs';
+    }
+    if (title.contains('virus')) {
+      return 'virus';
+    }
+    if (title.contains('imun') || cat.contains('imunologi')) {
+      return 'immune';
+    }
+    if (title.contains('energi') || title.contains('biogeokimia')) {
+      return 'ecology';
+    }
+    if (title.contains('ekosistem') || cat.contains('ekologi')) {
+      return 'ecosystem';
+    }
+    if (title.contains('sel') || cat.contains('sel')) {
+      return 'cell';
+    }
+    return 'dna';
+  }
+
+  Widget _buildBiologyIllustration() {
+    final visualType = _resolveVisualType();
+    final dbCaption =
+        widget.topic.detailInteraktif?['visual_caption']?.toString();
+
     String visualTitle;
     String visualDescription;
     IconData visualIcon;
 
-    if (title.contains('dna') || title.contains('genetic')) {
-      visualTitle = 'DNA Double Helix';
-      visualDescription =
-          'Dua untai DNA terhubung melalui pasangan basa nitrogen.';
-      visualIcon = Icons.biotech_rounded;
-    } else if (title.contains('cell')) {
-      visualTitle = 'Inside a Cell';
-      visualDescription =
-          'Sel memiliki membran, inti, dan organel dengan fungsi berbeda.';
-      visualIcon = Icons.grain_rounded;
-    } else if (title.contains('virus')) {
-      visualTitle = 'Virus Structure';
-      visualDescription =
-          'Materi genetik dilindungi kapsid dan pada sebagian virus terdapat selubung.';
-      visualIcon = Icons.coronavirus_rounded;
-    } else if (title.contains('ecosystem') || title.contains('life')) {
-      visualTitle = 'Ecosystem Connections';
-      visualDescription =
-          'Produsen, konsumen, dan pengurai saling terhubung dalam ekosistem.';
-      visualIcon = Icons.eco_rounded;
-    } else {
-      visualTitle = 'Biology Visual Lab';
-      visualDescription =
-          'Amati gambaran sederhana konsep biologi pada topik ini.';
-      visualIcon = Icons.science_rounded;
+    switch (visualType) {
+      case 'cell':
+        visualTitle = 'Struktur Internal Sel Eukariotik';
+        visualDescription = dbCaption ??
+            'Sel memiliki membran plasma, nukleus sebagai pusat kendali, serta organel bermembran.';
+        visualIcon = Icons.grain_rounded;
+        break;
+      case 'plant_cell':
+        visualTitle = 'Anatomi Sel Tumbuhan';
+        visualDescription = dbCaption ??
+            'Dilengkapi dinding sel selulosa kaku, vakuola sentral besar, dan kloroplas untuk fotosintesis.';
+        visualIcon = Icons.spa_rounded;
+        break;
+      case 'mitosis':
+        visualTitle = 'Pembelahan Sel & Kromosom';
+        visualDescription = dbCaption ??
+            'Kromatid ditarik benang spindel menuju kutub berlawanan untuk membagi materi genetik.';
+        visualIcon = Icons.call_split_rounded;
+        break;
+      case 'dna':
+        visualTitle = 'Heliks Ganda DNA';
+        visualDescription = dbCaption ??
+            'Dua untai DNA antiparalel terhubung oleh pasangan basa nitrogen A–T dan G–C.';
+        visualIcon = Icons.biotech_rounded;
+        break;
+      case 'mendel':
+        visualTitle = 'Segregasi Alel & Hukum Mendel';
+        visualDescription = dbCaption ??
+            'Pemisahan alel dominan dan resesif membentuk kombinasi genotipe keturunan.';
+        visualIcon = Icons.account_tree_rounded;
+        break;
+      case 'crispr':
+        visualTitle = 'Penyuntingan Genom CRISPR-Cas9';
+        visualDescription = dbCaption ??
+            'Guide RNA (gRNA) memandu enzim Cas9 memotong urutan DNA target secara presisi.';
+        visualIcon = Icons.content_cut_rounded;
+        break;
+      case 'ecology':
+        visualTitle = 'Piramida Energi & Trofik';
+        visualDescription = dbCaption ??
+            'Aliran energi mengalir dari produsen ke konsumen dengan efisiensi sekitar 10% tiap tingkat.';
+        visualIcon = Icons.change_history_rounded;
+        break;
+      case 'ecosystem':
+        visualTitle = 'Jejaring Interaksi Ekosistem';
+        visualDescription = dbCaption ??
+            'Produsen, konsumen, dan dekomposer saling terhubung menjaga keseimbangan alam.';
+        visualIcon = Icons.eco_rounded;
+        break;
+      case 'heart':
+        visualTitle = 'Sirkulasi Peredaran Darah Ganda';
+        visualDescription = dbCaption ??
+            'Jantung memompa darah kaya CO2 ke paru-paru dan darah kaya O2 ke seluruh tubuh.';
+        visualIcon = Icons.favorite_rounded;
+        break;
+      case 'lungs':
+        visualTitle = 'Pertukaran Gas di Alveolus';
+        visualDescription = dbCaption ??
+            'Difusi oksigen (O2) masuk ke kapiler darah dan karbon dioksida (CO2) dilepaskan ke alveolus.';
+        visualIcon = Icons.air_rounded;
+        break;
+      case 'virus':
+        visualTitle = 'Struktur Partikel Virus (Virion)';
+        visualDescription = dbCaption ??
+            'Asam nukleat (DNA/RNA) dilindungi selubung protein kapsid dan protein paku penempel.';
+        visualIcon = Icons.coronavirus_rounded;
+        break;
+      case 'immune':
+        visualTitle = 'Antibodi & Pertahanan Imun';
+        visualDescription = dbCaption ??
+            'Antibodi berbentuk huruf Y mengenali dan mengikat antigen spesifik untuk menetralkan patogen.';
+        visualIcon = Icons.shield_rounded;
+        break;
+      default:
+        visualTitle = 'Biology Visual Lab';
+        visualDescription = dbCaption ??
+            'Amati gambaran sederhana konsep biologi pada topik ini.';
+        visualIcon = Icons.science_rounded;
     }
 
     return Container(
@@ -507,7 +633,7 @@ List<QuizQuestion> get questions {
                     ),
                     const SizedBox(height: 3),
                     const Text(
-                      'Ilustrasi konsep',
+                      'Biology Visual Lab • Ilustrasi Konsep',
                       style: TextStyle(color: Colors.black54, fontSize: 12),
                     ),
                   ],
@@ -530,8 +656,7 @@ List<QuizQuestion> get questions {
             ),
             clipBehavior: Clip.antiAlias,
             child: CustomPaint(
-              painter:
-                  _BiologyIllustrationPainter(topicTitle: widget.topic.title),
+              painter: _BiologyIllustrationPainter(visualType: visualType),
               child: const SizedBox.expand(),
             ),
           ),
@@ -582,322 +707,335 @@ List<QuizQuestion> get questions {
     );
   }
 
-  Widget _buildMaterial() {
-    final title = widget.topic.title.toLowerCase();
+  Widget _buildQuiz() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFE4EFE7)),
+        boxShadow: [
+          BoxShadow(
+            color: darkColor.withValues(alpha: 0.05),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.quiz_rounded, color: primaryColor, size: 27),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Kuis Pemahaman',
+                  style: TextStyle(
+                    color: darkColor,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (quizFinished)
+            _buildQuizResult()
+          else ...[
+            LinearProgressIndicator(
+              value: (currentQuestion + 1) / questions.length,
+              minHeight: 8,
+              borderRadius: BorderRadius.circular(8),
+              backgroundColor: const Color(0xFFE6EEE8),
+              color: primaryColor,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Soal ${currentQuestion + 1} dari ${questions.length}',
+              style: const TextStyle(
+                color: Colors.black54,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              questions[currentQuestion].question,
+              style: const TextStyle(
+                color: darkColor,
+                fontSize: 17,
+                height: 1.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            for (int i = 0; i < questions[currentQuestion].answers.length; i++)
+              _buildAnswerOption(i),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: selectedAnswer == -1
+                    ? null
+                    : (answered ? nextQuestion : checkAnswer),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: const Color(0xFFE5EAE6),
+                  disabledForegroundColor: Colors.black38,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: Text(
+                  answered
+                      ? (currentQuestion == questions.length - 1
+                          ? 'Lihat Hasil'
+                          : 'Soal Berikutnya')
+                      : 'Periksa Jawaban',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
-    String topicEmoji = '🔬';
-    String topicFact = 'Setiap organisme memiliki karakteristik biologis '
-        'yang membantu kita memahami kehidupan.';
+  Widget _buildAnswerOption(int index) {
+    final question = questions[currentQuestion];
+    final isSelected = selectedAnswer == index;
+    final isCorrect = question.correctAnswer == index;
 
-    List<Map<String, String>> infoCards = [];
+    Color borderColor = const Color(0xFFE2E8E4);
+    Color backgroundColor = Colors.white;
+    Color textColor = const Color(0xFF26352C);
 
-    List<Map<String, String>> summaries = [];
-
-    if (title.contains('dna') || title.contains('genetic')) {
-      topicEmoji = '🧬';
-      topicFact = 'Urutan basa nitrogen pada DNA menyimpan informasi '
-          'genetik yang diwariskan dari satu generasi ke generasi berikutnya.';
-
-      infoCards = [
-        {
-          'title': 'Gula deoksiribosa',
-          'subtitle': 'Komponen gula DNA',
-          'description': 'Gula deoksiribosa merupakan bagian dari '
-              'tulang punggung DNA dan terhubung dengan gugus fosfat.',
-          'icon': '🍬',
-        },
-        {
-          'title': 'Gugus fosfat',
-          'subtitle': 'Penghubung nukleotida',
-          'description': 'Gugus fosfat membantu menghubungkan gula '
-              'antar-nukleotida dalam untai DNA.',
-          'icon': '⚛️',
-        },
-        {
-          'title': 'Basa nitrogen',
-          'subtitle': 'Penyimpan informasi genetik',
-          'description': 'DNA memiliki empat basa nitrogen, yaitu '
-              'Adenine, Thymine, Guanine, dan Cytosine.',
-          'icon': '🧩',
-        },
-      ];
-
-      summaries = [
-        {
-          'title': 'Apa fungsi DNA?',
-          'content': 'DNA menyimpan informasi genetik yang berperan '
-              'dalam perkembangan, fungsi, dan pewarisan sifat organisme.',
-        },
-        {
-          'title': 'Bagaimana pasangan basa DNA?',
-          'content': 'Adenine (A) berpasangan dengan Thymine (T), '
-              'sedangkan Guanine (G) berpasangan dengan Cytosine (C).',
-        },
-        {
-          'title': 'Apa itu nukleotida?',
-          'content': 'Nukleotida DNA tersusun atas gula deoksiribosa, '
-              'gugus fosfat, dan basa nitrogen.',
-        },
-      ];
-    } else if (title.contains('cell')) {
-      topicEmoji = '🔬';
-      topicFact = 'Meskipun ukurannya sangat kecil, sel memiliki '
-          'struktur khusus yang menjalankan fungsi penting bagi kehidupan.';
-
-      infoCards = [
-        {
-          'title': 'Membran sel',
-          'subtitle': 'Pembatas sel',
-          'description': 'Membran sel membatasi sel dan membantu '
-              'mengatur keluar masuknya berbagai zat.',
-          'icon': '🫧',
-        },
-        {
-          'title': 'Inti sel',
-          'subtitle': 'Pusat pengaturan',
-          'description': 'Pada sel eukariotik, inti menyimpan sebagian '
-              'besar materi genetik dan berperan dalam pengaturan aktivitas sel.',
-          'icon': '🔵',
-        },
-        {
-          'title': 'Mitokondria',
-          'subtitle': 'Produksi energi',
-          'description': 'Mitokondria menjadi tempat berlangsungnya '
-              'sebagian besar produksi ATP melalui respirasi seluler pada '
-              'sel eukariotik.',
-          'icon': '⚡',
-        },
-      ];
-
-      summaries = [
-        {
-          'title': 'Apa unit dasar kehidupan?',
-          'content': 'Sel merupakan unit struktural dan fungsional dasar '
-              'kehidupan.',
-        },
-        {
-          'title': 'Apa fungsi membran sel?',
-          'content': 'Membran sel membantu mengatur pertukaran zat '
-              'antara sel dan lingkungannya.',
-        },
-      ];
-    } else if (title.contains('virus')) {
-      topicEmoji = '🦠';
-      topicFact = 'Virus memerlukan sel inang untuk memperbanyak diri '
-          'karena tidak memiliki seluruh perangkat yang diperlukan '
-          'untuk reproduksi mandiri.';
-
-      infoCards = [
-        {
-          'title': 'Materi genetik',
-          'subtitle': 'DNA atau RNA',
-          'description': 'Virus membawa materi genetik berupa DNA '
-              'atau RNA yang berisi informasi untuk pembentukan virus.',
-          'icon': '🧬',
-        },
-        {
-          'title': 'Kapsid',
-          'subtitle': 'Pelindung materi genetik',
-          'description': 'Kapsid merupakan selubung protein yang '
-              'melindungi materi genetik virus.',
-          'icon': '🛡️',
-        },
-        {
-          'title': 'Sel inang',
-          'subtitle': 'Tempat replikasi',
-          'description': 'Virus memanfaatkan mesin sel inang untuk '
-              'menghasilkan komponen virus dan membentuk partikel virus baru.',
-          'icon': '🔬',
-        },
-      ];
-
-      summaries = [
-        {
-          'title': 'Apakah virus dapat bereproduksi sendiri?',
-          'content': 'Virus memerlukan sel inang untuk melakukan '
-              'replikasi.',
-        },
-        {
-          'title': 'Apa fungsi kapsid?',
-          'content': 'Kapsid melindungi materi genetik virus dan '
-              'membantu membentuk struktur partikelnya.',
-        },
-      ];
-    } else if (title.contains('ecosystem') || title.contains('life')) {
-      topicEmoji = '🌿';
-      topicFact = 'Perubahan pada satu komponen ekosistem dapat '
-          'memengaruhi hubungan antara organisme dan lingkungannya.';
-
-      infoCards = [
-        {
-          'title': 'Produsen',
-          'subtitle': 'Pembuat bahan organik',
-          'description': 'Produsen menghasilkan bahan organik, '
-              'umumnya melalui fotosintesis pada ekosistem yang '
-              'bergantung pada energi matahari.',
-          'icon': '🌱',
-        },
-        {
-          'title': 'Konsumen',
-          'subtitle': 'Pemakan organisme lain',
-          'description': 'Konsumen memperoleh energi dan bahan '
-              'organik dengan memakan organisme lain atau bahan organik.',
-          'icon': '🐇',
-        },
-        {
-          'title': 'Dekomposer',
-          'subtitle': 'Pengurai',
-          'description': 'Organisme seperti banyak jenis jamur dan '
-              'bakteri menguraikan bahan organik dan membantu '
-              'mendaur ulang unsur hara.',
-          'icon': '🍄',
-        },
-      ];
-
-      summaries = [
-        {
-          'title': 'Apa itu ekosistem?',
-          'content': 'Ekosistem mencakup interaksi antara makhluk hidup '
-              'dan lingkungan fisiknya.',
-        },
-        {
-          'title': 'Apa peran produsen?',
-          'content': 'Produsen membentuk bahan organik yang menjadi '
-              'sumber energi bagi organisme lain dalam rantai makanan.',
-        },
-      ];
-
-      } else if (title.contains('fotosintesis')) {
-      topicEmoji = '🍃';
-      topicFact = 'Tanpa fotosintesis, hampir tidak akan ada oksigen di atmosfer bumi untuk kita bernapas.';
-
-      infoCards = [
-        {
-          'title': 'Kloroplas',
-          'subtitle': 'Dapur sel tumbuhan',
-          'description': 'Kloroplas adalah organel tempat terjadinya seluruh proses fotosintesis.',
-          'icon': '🔋',
-        },
-        {
-          'title': 'Klorofil',
-          'subtitle': 'Penangkap cahaya',
-          'description': 'Pigmen hijau yang menyerap energi matahari untuk memecah molekul air.',
-          'icon': '☀️',
-        },
-        {
-          'title': 'Stomata',
-          'subtitle': 'Pintu pertukaran gas',
-          'description': 'Pori-pori kecil di daun tempat masuknya karbon dioksida dan keluarnya oksigen.',
-          'icon': '💨',
-        },
-      ];
-
-      summaries = [
-        {
-          'title': 'Apa hasil akhir fotosintesis?',
-          'content': 'Proses ini menghasilkan glukosa (makanan tumbuhan) dan oksigen sebagai produk sampingan yang dilepaskan ke udara.',
-        },
-        {
-          'title': 'Reaksi terang vs gelap',
-          'content': 'Reaksi terang butuh cahaya untuk menghasilkan energi, sedangkan reaksi gelap (Siklus Calvin) menggunakan energi tersebut untuk membentuk glukosa.',
-        },
-      ];
-    } else if (title.contains('keanekaragaman') || title.contains('hayati')) {
-      topicEmoji = '🌍';
-      topicFact = 'Indonesia adalah salah satu dari 17 negara megabiodiversitas di dunia, rumah bagi jutaan spesies flora dan fauna endemik.';
-
-      infoCards = [
-        {
-          'title': 'Tingkat Gen',
-          'subtitle': 'Variasi individu',
-          'description': 'Perbedaan susunan genetik yang menciptakan variasi dalam satu spesies yang sama.',
-          'icon': '🧬',
-        },
-        {
-          'title': 'Tingkat Spesies',
-          'subtitle': 'Perbedaan jenis',
-          'description': 'Variasi antar spesies yang berbeda di suatu tempat, seperti perbedaan antara kucing dan harimau.',
-          'icon': '🐅',
-        },
-        {
-          'title': 'Tingkat Ekosistem',
-          'subtitle': 'Keragaman habitat',
-          'description': 'Kumpulan ekosistem yang berbeda seperti hutan hujan, sabana, dan terumbu karang.',
-          'icon': '🏝️',
-        },
-      ];
-
-      summaries = [
-        {
-          'title': 'Mengapa biodiversitas penting?',
-          'content': 'Keberagaman makhluk hidup menjaga keseimbangan ekosistem, sumber pangan, dan obat-obatan.',
-        },
-      ];
-    } else if (title.contains('anatomi') || title.contains('tubuh')) {
-      topicEmoji = '🫀';
-      topicFact = 'Jantung manusia rata-rata memompa sekitar 7.500 liter darah setiap harinya tanpa pernah berhenti beristirahat.';
-
-      infoCards = [
-        {
-          'title': 'Sistem Pencernaan',
-          'subtitle': 'Penyerapan nutrisi',
-          'description': 'Memproses makanan menjadi molekul kecil agar nutrisinya bisa diserap oleh sel tubuh.',
-          'icon': '🍎',
-        },
-        {
-          'title': 'Sistem Pernapasan',
-          'subtitle': 'Pertukaran gas',
-          'description': 'Memasukkan oksigen ke dalam darah dan membuang karbon dioksida melalui paru-paru.',
-          'icon': '🫁',
-        },
-        {
-          'title': 'Sistem Saraf',
-          'subtitle': 'Pusat kendali',
-          'description': 'Otak dan jaringan saraf mengontrol seluruh aktivitas dan respons tubuh.',
-          'icon': '🧠',
-        },
-      ];
-
-      summaries = [
-        {
-          'title': 'Bagaimana sistem organ bekerja?',
-          'content': 'Sistem organ tidak bekerja sendiri-sendiri, melainkan saling terhubung (contoh: darah mengangkut oksigen dari paru-paru dan nutrisi dari usus).',
-        },
-      ];
-      
-    } else {
-      infoCards = [
-        {
-          'title': 'Konsep utama',
-          'subtitle': 'Pahami dasar materi',
-          'description': 'Baca materi utama untuk memahami konsep '
-              'dasar dari topik ini.',
-          'icon': '📖',
-        },
-        {
-          'title': 'Hubungan biologis',
-          'subtitle': 'Pelajari keterkaitannya',
-          'description': 'Perhatikan bagaimana konsep yang dipelajari '
-              'berhubungan dengan struktur, fungsi, atau proses kehidupan.',
-          'icon': '🔬',
-        },
-        {
-          'title': 'Penerapan',
-          'subtitle': 'Hubungkan dengan kehidupan',
-          'description': 'Cobalah menghubungkan konsep dalam materi '
-              'dengan fenomena biologis di sekitar kita.',
-          'icon': '🌱',
-        },
-      ];
-
-      summaries = [
-        {
-          'title': 'Apa inti materi ini?',
-          'content': 'Pelajari penjelasan utama di bagian materi '
-              'pembelajaran dan identifikasi konsep yang paling penting.',
-        },
-      ];
+    if (answered && isCorrect) {
+      borderColor = const Color(0xFF16A34A);
+      backgroundColor = const Color(0xFFF0FDF4);
+      textColor = const Color(0xFF166534);
+    } else if (answered && isSelected) {
+      borderColor = const Color(0xFFDC2626);
+      backgroundColor = const Color(0xFFFEF2F2);
+      textColor = const Color(0xFF991B1B);
+    } else if (isSelected) {
+      borderColor = primaryColor;
+      backgroundColor = lightGreen;
     }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => selectAnswer(index),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          decoration: BoxDecoration(
+            color: backgroundColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor, width: 1.5),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isSelected ? primaryColor : const Color(0xFFF1F5F2),
+                ),
+                child: Text(
+                  String.fromCharCode(65 + index),
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : Colors.black54,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  question.answers[index],
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 14,
+                    height: 1.4,
+                    fontWeight:
+                        isSelected ? FontWeight.w600 : FontWeight.normal,
+                  ),
+                ),
+              ),
+              if (answered && isCorrect)
+                const Icon(Icons.check_circle_rounded,
+                    color: Color(0xFF16A34A)),
+              if (answered && isSelected && !isCorrect)
+                const Icon(Icons.cancel_rounded, color: Color(0xFFDC2626)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuizResult() {
+    final percentage = (score / questions.length * 100).round();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7FCF8),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFD8EADF)),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.emoji_events_rounded,
+              color: Color(0xFFF59E0B), size: 54),
+          const SizedBox(height: 10),
+          const Text(
+            'Kuis Selesai!',
+            style: TextStyle(
+              color: darkColor,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Skor kamu: $score dari ${questions.length} ($percentage%)',
+            style: const TextStyle(
+              color: Color(0xFF405247),
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: resetQuiz,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Ulangi Kuis'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: primaryColor,
+                side: const BorderSide(color: primaryColor),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVideoSection() {
+    final controller = _youtubeController;
+    if (controller == null) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFE4EFE7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Video Pembelajaran',
+            style: TextStyle(
+              color: darkColor,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: YoutubePlayer(
+              controller: controller,
+              aspectRatio: 16 / 9,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMaterial() {
+    final detail = widget.topic.detailInteraktif;
+    final visualType = _resolveVisualType();
+
+    const emojiMap = {
+      'cell': '🔬',
+      'plant_cell': '🌿',
+      'mitosis': '🧬',
+      'dna': '🧬',
+      'mendel': '🌱',
+      'crispr': '✂️',
+      'ecology': '♻️',
+      'ecosystem': '🌍',
+      'heart': '🫀',
+      'lungs': '🫁',
+      'virus': '🦠',
+      'immune': '🛡️',
+    };
+
+    final String topicEmoji = emojiMap[visualType] ?? '🔬';
+    final String topicFact = detail?['fakta_menarik']?.toString() ??
+        'Setiap organisme memiliki karakteristik biologis yang membantu kita memahami kehidupan.';
+
+    final List<Map<String, String>> infoCards = [
+      {
+        'title': 'Konsep utama',
+        'subtitle': 'Pahami dasar materi',
+        'description': detail?['konsep_utama']?.toString() ??
+            'Baca materi utama untuk memahami konsep dasar dari topik ini.',
+        'icon': '📖',
+      },
+      {
+        'title': 'Hubungan biologis',
+        'subtitle': 'Pelajari keterkaitannya',
+        'description': detail?['hubungan_biologis']?.toString() ??
+            'Perhatikan bagaimana konsep yang dipelajari berhubungan dengan struktur, fungsi, atau proses kehidupan.',
+        'icon': '🔬',
+      },
+      {
+        'title': 'Penerapan',
+        'subtitle': 'Hubungkan dengan kehidupan',
+        'description': detail?['penerapan']?.toString() ??
+            'Cobalah menghubungkan konsep dalam materi dengan fenomena biologis di sekitar kita.',
+        'icon': '🌱',
+      },
+    ];
+
+    final List<Map<String, String>> summaries = [
+      {
+        'title': 'Apa inti utama dari ${widget.topic.title}?',
+        'content': detail?['ringkasan_poin']?.toString() ??
+            widget.topic.description,
+      },
+      {
+        'title': 'Bagaimana penerapan konsep ini dalam kehidupan nyata?',
+        'content': detail?['penerapan']?.toString() ??
+            'Pelajari penjelasan utama di bagian materi pembelajaran untuk melihat keterkaitannya.',
+      },
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -962,10 +1100,7 @@ List<QuizQuestion> get questions {
                   ),
                 ],
               ),
-
               const SizedBox(height: 20),
-
-              // MATERI
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
@@ -1027,15 +1162,15 @@ List<QuizQuestion> get questions {
         const SizedBox(height: 22),
 
         // KARTU INFORMASI INTERAKTIF
-        Row(
+        const Row(
           children: [
-            const Icon(
+            Icon(
               Icons.explore_rounded,
               color: primaryColor,
               size: 25,
             ),
-            const SizedBox(width: 9),
-            const Expanded(
+            SizedBox(width: 9),
+            Expanded(
               child: Text(
                 'Jelajahi Konsep',
                 style: TextStyle(
@@ -1063,6 +1198,7 @@ List<QuizQuestion> get questions {
                 ),
               ),
               child: ExpansionTile(
+                initiallyExpanded: item['title'] == 'Konsep utama',
                 tilePadding: const EdgeInsets.symmetric(
                   horizontal: 18,
                   vertical: 8,
@@ -1166,15 +1302,15 @@ List<QuizQuestion> get questions {
         const SizedBox(height: 22),
 
         // RINGKASAN BUKA-TUTUP
-        Row(
+        const Row(
           children: [
-            const Icon(
+            Icon(
               Icons.checklist_rounded,
               color: primaryColor,
               size: 25,
             ),
-            const SizedBox(width: 9),
-            const Expanded(
+            SizedBox(width: 9),
+            Expanded(
               child: Text(
                 'Ringkasan Materi',
                 style: TextStyle(
@@ -1254,483 +1390,53 @@ List<QuizQuestion> get questions {
       ],
     );
   }
-
-  Widget _buildVideoSection() {
-    if (_youtubeController == null) return const SizedBox.shrink();
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE4EFE7)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF12372A).withValues(alpha: 0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: const Icon(
-                  Icons.play_circle_fill_rounded,
-                  color: Color(0xFFDC2626), // Warna merah ala YouTube
-                  size: 25,
-                ),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Video Pembelajaran',
-                      style: TextStyle(
-                        color: darkColor,
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Tonton video animasi untuk pemahaman lebih baik',
-                      style: TextStyle(color: Colors.black54, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: YoutubePlayer(
-              controller: _youtubeController!,
-              aspectRatio: 16 / 9,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuiz() {
-    if (quizFinished) {
-      return _buildQuizResult();
-    }
-
-    final QuizQuestion question = questions[currentQuestion];
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8F7EC),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: const Icon(
-                  Icons.quiz_rounded,
-                  color: primaryColor,
-                  size: 25,
-                ),
-              ),
-              const SizedBox(width: 13),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Uji Pemahaman',
-                      style: TextStyle(
-                        color: darkColor,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Pilih jawaban yang paling tepat',
-                      style: TextStyle(color: Colors.black54, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: lightGreen,
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: Text(
-                  '${currentQuestion + 1}/${questions.length}',
-                  style: const TextStyle(
-                    color: primaryColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: LinearProgressIndicator(
-              minHeight: 8,
-              value: (currentQuestion + 1) / questions.length,
-              backgroundColor: const Color(0xFFE7EEE9),
-              valueColor: const AlwaysStoppedAnimation<Color>(primaryColor),
-            ),
-          ),
-          const SizedBox(height: 28),
-          Text(
-            question.question,
-            style: const TextStyle(
-              color: darkColor,
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 20),
-          ...List.generate(
-            question.answers.length,
-            (index) => _buildAnswerOption(
-              index,
-              question.answers[index],
-              question.correctAnswer,
-            ),
-          ),
-          const SizedBox(height: 20),
-          if (!answered)
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: selectedAnswer == -1 ? null : checkAnswer,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: const Text(
-                  'Jawab',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          if (answered) ...[
-            _buildAnswerFeedback(question.correctAnswer),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: nextQuestion,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  currentQuestion == questions.length - 1
-                      ? 'Lihat Hasil'
-                      : 'Soal Berikutnya',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAnswerOption(
-    int index,
-    String answer,
-    int correctAnswer,
-  ) {
-    bool isSelected = selectedAnswer == index;
-    bool isCorrect = index == correctAnswer;
-
-    Color backgroundColor = Colors.white;
-    Color borderColor = Colors.grey.shade300;
-    Color textColor = Colors.black87;
-
-    if (answered && isCorrect) {
-      backgroundColor = Colors.green.shade50;
-      borderColor = Colors.green;
-      textColor = Colors.green.shade800;
-    } else if (answered && isSelected && !isCorrect) {
-      backgroundColor = Colors.red.shade50;
-      borderColor = Colors.red;
-      textColor = Colors.red.shade800;
-    } else if (isSelected) {
-      backgroundColor = lightGreen;
-      borderColor = primaryColor;
-      textColor = primaryColor;
-    }
-
-    return GestureDetector(
-      onTap: () => selectAnswer(index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          border: Border.all(
-            color: borderColor,
-            width: 1.5,
-          ),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: borderColor.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                String.fromCharCode(65 + index),
-                style: TextStyle(
-                  color: textColor,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                answer,
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 15,
-                  height: 1.4,
-                ),
-              ),
-            ),
-            if (answered && isCorrect)
-              const Icon(Icons.check_circle_rounded,
-                  color: Colors.green, size: 21)
-            else if (answered && isSelected && !isCorrect)
-              const Icon(Icons.cancel_rounded, color: Colors.red, size: 21)
-            else if (isSelected)
-              const Icon(Icons.radio_button_checked_rounded,
-                  color: primaryColor, size: 21),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAnswerFeedback(int correctAnswer) {
-    final isCorrect = selectedAnswer == correctAnswer;
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isCorrect ? Colors.green.shade50 : Colors.red.shade50,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isCorrect ? Icons.check_circle : Icons.cancel,
-            color: isCorrect ? Colors.green : Colors.red,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              isCorrect
-                  ? 'Jawaban kamu benar!'
-                  : 'Jawaban kamu belum tepat.',
-              style: TextStyle(
-                color: isCorrect ? Colors.green.shade800 : Colors.red.shade800,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildQuizResult() {
-    double percentage = (score / questions.length) * 100;
-
-    String message;
-
-    if (percentage == 100) {
-      message =
-          'Sempurna! Kamu menguasai materi ${widget.topic.title} dengan sangat baik.';
-    } else if (percentage >= 80) {
-      message =
-          'Mantap! Pemahaman kamu tentang ${widget.topic.title} sudah sangat baik.';
-    } else if (percentage >= 60) {
-      message =
-          'Lumayan! Pelajari kembali beberapa bagian materi ${widget.topic.title}, lalu coba lagi.';
-    } else {
-      message =
-          'Jangan menyerah! Baca kembali materi ${widget.topic.title} dan coba lagi.';
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 104,
-            height: 104,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: const Color(0xFFE8F7EC),
-              border: Border.all(color: const Color(0xFFB7E4C7), width: 2),
-            ),
-            child: const Icon(
-              Icons.emoji_events_rounded,
-              color: primaryColor,
-              size: 54,
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Quiz Selesai!',
-            style: TextStyle(
-              color: darkColor,
-              fontSize: 26,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            '$score / ${questions.length}',
-            style: const TextStyle(
-              color: primaryColor,
-              fontSize: 42,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${percentage.toInt()}%',
-            style: const TextStyle(
-              color: Colors.black54,
-              fontSize: 18,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.black87,
-              fontSize: 16,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 24),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: resetQuiz,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Ulangi Quiz'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _BiologyIllustrationPainter extends CustomPainter {
-  final String topicTitle;
+  final String visualType;
 
-  _BiologyIllustrationPainter({required this.topicTitle});
+  _BiologyIllustrationPainter({required this.visualType});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final title = topicTitle.toLowerCase();
-    if (title.contains('dna') || title.contains('genetic')) {
-      _drawDna(canvas, size);
-    } else if (title.contains('cell')) {
-      _drawCell(canvas, size);
-    } else if (title.contains('virus')) {
-      _drawVirus(canvas, size);
-    } else if (title.contains('ecosystem') || title.contains('life')) {
-      _drawEcosystem(canvas, size);
-    } else {
-      _drawDna(canvas, size);
+    switch (visualType) {
+      case 'cell':
+        _drawCell(canvas, size);
+        break;
+      case 'plant_cell':
+        _drawPlantCell(canvas, size);
+        break;
+      case 'mitosis':
+        _drawMitosis(canvas, size);
+        break;
+      case 'mendel':
+        _drawMendel(canvas, size);
+        break;
+      case 'crispr':
+        _drawCrispr(canvas, size);
+        break;
+      case 'ecology':
+        _drawEnergyPyramid(canvas, size);
+        break;
+      case 'ecosystem':
+        _drawEcosystem(canvas, size);
+        break;
+      case 'heart':
+        _drawCirculation(canvas, size);
+        break;
+      case 'lungs':
+        _drawAlveolus(canvas, size);
+        break;
+      case 'virus':
+        _drawVirus(canvas, size);
+        break;
+      case 'immune':
+        _drawImmune(canvas, size);
+        break;
+      case 'dna':
+      default:
+        _drawDna(canvas, size);
+        break;
     }
   }
 
@@ -1752,9 +1458,9 @@ class _BiologyIllustrationPainter extends CustomPainter {
     final pointsB = <Offset>[];
     for (int i = 0; i <= 80; i++) {
       final y = 16 + (size.height - 32) * i / 80;
-      final angle = i / 80 * 2 * 3.141592653589793 * 2.2;
-      pointsA.add(Offset(center - 48 + 42 * _sin(angle), y));
-      pointsB.add(Offset(center + 48 - 42 * _sin(angle), y));
+      final angle = i / 80 * 2 * math.pi * 2.2;
+      pointsA.add(Offset(center - 48 + 42 * math.sin(angle), y));
+      pointsB.add(Offset(center + 48 - 42 * math.sin(angle), y));
     }
     for (int i = 0; i < pointsA.length - 1; i++) {
       canvas.drawLine(pointsA[i], pointsA[i + 1], strandA);
@@ -1777,40 +1483,230 @@ class _BiologyIllustrationPainter extends CustomPainter {
 
   void _drawCell(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final membrane = Paint()
-      ..color = const Color(0xFF65A30D).withValues(alpha: 0.20)
-      ..style = PaintingStyle.fill;
-    final membraneBorder = Paint()
-      ..color = const Color(0xFF4D8B50)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4;
     canvas.drawOval(
-        Rect.fromCenter(
-            center: center,
-            width: size.width * 0.64,
-            height: size.height * 0.72),
-        membrane);
+      Rect.fromCenter(
+          center: center, width: size.width * 0.62, height: size.height * 0.72),
+      Paint()..color = const Color(0xFF65A30D).withValues(alpha: 0.20),
+    );
     canvas.drawOval(
-        Rect.fromCenter(
-            center: center,
-            width: size.width * 0.64,
-            height: size.height * 0.72),
-        membraneBorder);
+      Rect.fromCenter(
+          center: center, width: size.width * 0.62, height: size.height * 0.72),
+      Paint()
+        ..color = const Color(0xFF4D8B50)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4,
+    );
     final nucleus = Offset(center.dx - 12, center.dy - 5);
     canvas.drawCircle(nucleus, 28,
-        Paint()..color = const Color(0xFF8B5CF6).withValues(alpha: 0.8));
+        Paint()..color = const Color(0xFF8B5CF6).withValues(alpha: 0.85));
     canvas.drawCircle(nucleus, 10, Paint()..color = const Color(0xFFC4B5FD));
-    _organelle(
-        canvas, Offset(center.dx + 52, center.dy - 36), 23, const Color(0xFFF59E0B));
-    _organelle(
-        canvas, Offset(center.dx + 55, center.dy + 35), 18, const Color(0xFF0EA5E9));
-    _organelle(
-        canvas, Offset(center.dx - 65, center.dy + 40), 16, const Color(0xFFEC4899));
-    _organelle(
-        canvas, Offset(center.dx - 65, center.dy - 42), 13, const Color(0xFF16A34A));
-    _label(canvas, 'Nucleus', Offset(12, 14), const Color(0xFF6D28D9));
-    _label(canvas, 'Organelles', Offset(size.width - 105, size.height - 27),
+    _organelle(canvas, Offset(center.dx + 52, center.dy - 34), 22,
+        const Color(0xFFF59E0B));
+    _organelle(canvas, Offset(center.dx + 55, center.dy + 34), 18,
+        const Color(0xFF0EA5E9));
+    _organelle(canvas, Offset(center.dx - 65, center.dy + 38), 16,
+        const Color(0xFFEC4899));
+    _label(canvas, 'Nukleus', const Offset(16, 14), const Color(0xFF6D28D9));
+    _label(canvas, 'Mitokondria', Offset(size.width - 115, 16),
+        const Color(0xFFB45309));
+  }
+
+  void _drawPlantCell(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final outerRect = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+          center: center, width: size.width * 0.66, height: size.height * 0.76),
+      const Radius.circular(24),
+    );
+    canvas.drawRRect(
+        outerRect, Paint()..color = const Color(0xFF15803D).withValues(alpha: 0.16));
+    canvas.drawRRect(
+      outerRect,
+      Paint()
+        ..color = const Color(0xFF166534)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6,
+    );
+    // Vakuola sentral besar
+    canvas.drawOval(
+      Rect.fromCenter(
+          center: Offset(center.dx - 18, center.dy),
+          width: size.width * 0.30,
+          height: size.height * 0.48),
+      Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.35),
+    );
+    // Kloroplas hijau
+    _organelle(canvas, Offset(center.dx + 58, center.dy - 36), 20,
+        const Color(0xFF16A34A));
+    _organelle(canvas, Offset(center.dx + 60, center.dy + 36), 20,
+        const Color(0xFF16A34A));
+    // Nukleus
+    canvas.drawCircle(Offset(center.dx + 48, center.dy), 18,
+        Paint()..color = const Color(0xFF7C3AED));
+    _label(
+        canvas, 'Dinding Sel', const Offset(14, 14), const Color(0xFF166534));
+    _label(canvas, 'Vakuola Sentral', Offset(14, size.height - 26),
+        const Color(0xFF0284C7));
+    _label(canvas, 'Kloroplas', Offset(size.width - 102, 14),
+        const Color(0xFF15803D));
+  }
+
+  void _drawMitosis(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    final leftPole = Offset(size.width * 0.24, cy);
+    final rightPole = Offset(size.width * 0.76, cy);
+    final spindle = Paint()
+      ..color = const Color(0xFF94A3B8)
+      ..strokeWidth = 1.6;
+    for (int i = -2; i <= 2; i++) {
+      final targetY = cy + i * 24;
+      canvas.drawLine(leftPole, Offset(size.width * 0.43, targetY), spindle);
+      canvas.drawLine(rightPole, Offset(size.width * 0.57, targetY), spindle);
+      canvas.drawCircle(Offset(size.width * 0.43, targetY), 6,
+          Paint()..color = const Color(0xFF16A34A));
+      canvas.drawCircle(Offset(size.width * 0.57, targetY), 6,
+          Paint()..color = const Color(0xFF0284C7));
+    }
+    canvas.drawCircle(leftPole, 8, Paint()..color = const Color(0xFFF59E0B));
+    canvas.drawCircle(rightPole, 8, Paint()..color = const Color(0xFFF59E0B));
+    _label(canvas, 'Sentrosom', const Offset(18, 16), const Color(0xFFB45309));
+    _label(canvas, 'Pemisahan Kromatid',
+        Offset(size.width * 0.34, size.height - 26), const Color(0xFF166534));
+  }
+
+  void _drawMendel(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    _pillNode(canvas, Offset(cx - 75, 42), 'Parent: Aa', const Color(0xFF166534));
+    _pillNode(canvas, Offset(cx + 75, 42), 'Parent: Aa', const Color(0xFF0284C7));
+    final line = Paint()
+      ..color = const Color(0xFF64748B)
+      ..strokeWidth = 2;
+    canvas.drawLine(Offset(cx - 75, 60), Offset(cx - 115, 138), line);
+    canvas.drawLine(Offset(cx - 75, 60), Offset(cx - 38, 138), line);
+    canvas.drawLine(Offset(cx + 75, 60), Offset(cx + 38, 138), line);
+    canvas.drawLine(Offset(cx + 75, 60), Offset(cx + 115, 138), line);
+    _pillNode(canvas, Offset(cx - 115, 154), 'AA (25%)', const Color(0xFF15803D));
+    _pillNode(canvas, Offset(cx - 38, 154), 'Aa (25%)', const Color(0xFF22C55E));
+    _pillNode(canvas, Offset(cx + 38, 154), 'Aa (25%)', const Color(0xFF22C55E));
+    _pillNode(canvas, Offset(cx + 115, 154), 'aa (25%)', const Color(0xFFEA580C));
+  }
+
+  void _drawCrispr(Canvas canvas, Size size) {
+    final cy = size.height / 2;
+    final dnaPaint = Paint()
+      ..color = const Color(0xFF166534)
+      ..strokeWidth = 5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(35, cy - 12), Offset(size.width * 0.47, cy - 12), dnaPaint);
+    canvas.drawLine(Offset(size.width * 0.53, cy - 12), Offset(size.width - 35, cy - 12), dnaPaint);
+    canvas.drawLine(Offset(35, cy + 12), Offset(size.width * 0.47, cy + 12), dnaPaint);
+    canvas.drawLine(Offset(size.width * 0.53, cy + 12), Offset(size.width - 35, cy + 12), dnaPaint);
+    // Kompleks Cas9
+    canvas.drawCircle(Offset(size.width / 2, cy), 44,
+        Paint()..color = const Color(0xFF0EA5E9).withValues(alpha: 0.22));
+    canvas.drawCircle(
+      Offset(size.width / 2, cy),
+      44,
+      Paint()
+        ..color = const Color(0xFF0284C7)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+    _label(canvas, 'Enzim Cas9 + gRNA', Offset(size.width / 2 - 58, 18),
+        const Color(0xFF0369A1));
+    _label(canvas, 'Pemotongan Target DNA',
+        Offset(size.width / 2 - 72, size.height - 26), const Color(0xFFDC2626));
+  }
+
+  void _drawEnergyPyramid(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final levels = [
+      {'w1': 35.0, 'w2': 75.0, 'y1': 24.0, 'y2': 66.0, 'c': const Color(0xFFEA580C), 't': 'Konsumen III (0.1%)'},
+      {'w1': 75.0, 'w2': 115.0, 'y1': 68.0, 'y2': 108.0, 'c': const Color(0xFFF59E0B), 't': 'Konsumen II (1%)'},
+      {'w1': 115.0, 'w2': 155.0, 'y1': 110.0, 'y2': 148.0, 'c': const Color(0xFF22C55E), 't': 'Konsumen I (10%)'},
+      {'w1': 155.0, 'w2': 195.0, 'y1': 150.0, 'y2': 188.0, 'c': const Color(0xFF166534), 't': 'Produsen (100%)'},
+    ];
+    for (final lv in levels) {
+      final path = Path()
+        ..moveTo(cx - (lv['w1'] as double), lv['y1'] as double)
+        ..lineTo(cx + (lv['w1'] as double), lv['y1'] as double)
+        ..lineTo(cx + (lv['w2'] as double), lv['y2'] as double)
+        ..lineTo(cx - (lv['w2'] as double), lv['y2'] as double)
+        ..close();
+      canvas.drawPath(path, Paint()..color = lv['c'] as Color);
+      _label(canvas, lv['t'] as String,
+          Offset(cx - 52, (lv['y1'] as double) + 12), Colors.white);
+    }
+  }
+
+  void _drawCirculation(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    // Paru-paru kiri, Jantung tengah, Tubuh kanan
+    _pillNode(canvas, Offset(cx - 125, cy), 'Paru-paru', const Color(0xFF0284C7));
+    _pillNode(canvas, Offset(cx, cy), 'Jantung', const Color(0xFFDC2626));
+    _pillNode(canvas, Offset(cx + 125, cy), 'Seluruh Tubuh', const Color(0xFF166534));
+    final oxy = Paint()
+      ..color = const Color(0xFFDC2626)
+      ..strokeWidth = 3.5;
+    final deoxy = Paint()
+      ..color = const Color(0xFF2563EB)
+      ..strokeWidth = 3.5;
+    canvas.drawLine(Offset(cx - 80, cy - 16), Offset(cx - 42, cy - 16), oxy);
+    canvas.drawLine(Offset(cx + 42, cy - 16), Offset(cx + 75, cy - 16), oxy);
+    canvas.drawLine(Offset(cx + 75, cy + 16), Offset(cx + 42, cy + 16), deoxy);
+    canvas.drawLine(Offset(cx - 42, cy + 16), Offset(cx - 80, cy + 16), deoxy);
+    _label(canvas, 'Darah Kaya O2', Offset(cx - 45, 22), const Color(0xFFDC2626));
+    _label(canvas, 'Darah Kaya CO2', Offset(cx - 48, size.height - 30),
+        const Color(0xFF2563EB));
+  }
+
+  void _drawAlveolus(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2 - 6);
+    canvas.drawCircle(center, 54,
+        Paint()..color = const Color(0xFF38BDF8).withValues(alpha: 0.25));
+    canvas.drawCircle(
+      center,
+      54,
+      Paint()
+        ..color = const Color(0xFF0284C7)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5,
+    );
+    // Kapiler darah di bawah alveolus
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromCenter(
+              center: Offset(center.dx, center.dy + 66),
+              width: 220,
+              height: 24),
+          const Radius.circular(12)),
+      Paint()..color = const Color(0xFFDC2626).withValues(alpha: 0.85),
+    );
+    _label(canvas, 'Alveolus (O2 masuk)', Offset(center.dx - 55, center.dy - 10),
+        const Color(0xFF0369A1));
+    _label(canvas, 'Kapiler Darah (Eritrosit)',
+        Offset(center.dx - 68, center.dy + 58), Colors.white);
+  }
+
+  void _drawImmune(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    // Antibodi berbentuk Y
+    final ab = Paint()
+      ..color = const Color(0xFF166534)
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(cx - 25, cy + 50), Offset(cx - 25, cy), ab);
+    canvas.drawLine(Offset(cx - 25, cy), Offset(cx - 65, cy - 42), ab);
+    canvas.drawLine(Offset(cx - 25, cy), Offset(cx + 15, cy - 42), ab);
+    // Antigen patogen
+    canvas.drawCircle(Offset(cx + 42, cy - 46), 24,
+        Paint()..color = const Color(0xFFDC2626).withValues(alpha: 0.85));
+    _label(canvas, 'Antibodi (IgG)', Offset(cx - 110, cy + 46),
         const Color(0xFF166534));
+    _label(canvas, 'Antigen Patogen', Offset(cx + 74, cy - 54),
+        const Color(0xFFDC2626));
   }
 
   void _drawVirus(Canvas canvas, Size size) {
@@ -1820,37 +1716,29 @@ class _BiologyIllustrationPainter extends CustomPainter {
       ..color = const Color(0xFFEA580C)
       ..strokeWidth = 5
       ..strokeCap = StrokeCap.round;
-    final corePaint = Paint()
-      ..color = const Color(0xFFFB923C).withValues(alpha: 0.75);
-    final capsidPaint = Paint()
-      ..color = const Color(0xFFB45309)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4;
     for (int i = 0; i < 18; i++) {
-      final angle = i * 2 * 3.141592653589793 / 18;
-      final inner = Offset(
-          center.dx + radius * _cos(angle), center.dy + radius * _sin(angle));
-      final outer = Offset(center.dx + (radius + 18) * _cos(angle),
-          center.dy + (radius + 18) * _sin(angle));
+      final angle = i * 2 * math.pi / 18;
+      final inner = Offset(center.dx + radius * math.cos(angle),
+          center.dy + radius * math.sin(angle));
+      final outer = Offset(center.dx + (radius + 18) * math.cos(angle),
+          center.dy + (radius + 18) * math.sin(angle));
       canvas.drawLine(inner, outer, spikePaint);
       canvas.drawCircle(outer, 4, Paint()..color = const Color(0xFFEA580C));
     }
-    canvas.drawCircle(center, radius, corePaint);
-    canvas.drawCircle(center, radius, capsidPaint);
-    final genome = Paint()
-      ..color = const Color(0xFF7C2D12)
-      ..strokeWidth = 3
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final path = Path()..moveTo(center.dx - 20, center.dy - 22);
-    for (int i = 0; i <= 30; i++) {
-      path.lineTo(center.dx - 20 + i * 1.3,
-          center.dy + 18 * _sin(i / 30 * 4 * 3.141592653589793));
-    }
-    canvas.drawPath(path, genome);
-    _label(canvas, 'Capsid', Offset(18, 18), const Color(0xFF9A3412));
-    _label(canvas, 'Genetic material',
-        Offset(size.width - 145, size.height - 28), const Color(0xFF9A3412));
+    canvas.drawCircle(center, radius,
+        Paint()..color = const Color(0xFFFB923C).withValues(alpha: 0.75));
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..color = const Color(0xFFB45309)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4,
+    );
+    _label(canvas, 'Kapsid Protein', const Offset(18, 18),
+        const Color(0xFF9A3412));
+    _label(canvas, 'Materi Genetik', Offset(size.width - 135, size.height - 28),
+        const Color(0xFF9A3412));
   }
 
   void _drawEcosystem(Canvas canvas, Size size) {
@@ -1862,19 +1750,6 @@ class _BiologyIllustrationPainter extends CustomPainter {
         Offset(size.width - 20, size.height - 30), ground);
     final sunCenter = Offset(size.width - 55, 42);
     canvas.drawCircle(sunCenter, 20, Paint()..color = const Color(0xFFFBBF24));
-    for (int i = 0; i < 8; i++) {
-      final angle = i * 2 * 3.141592653589793 / 8;
-      canvas.drawLine(
-        Offset(
-            sunCenter.dx + 25 * _cos(angle), sunCenter.dy + 25 * _sin(angle)),
-        Offset(
-            sunCenter.dx + 32 * _cos(angle), sunCenter.dy + 32 * _sin(angle)),
-        Paint()
-          ..color = const Color(0xFFF59E0B)
-          ..strokeWidth = 3,
-      );
-    }
-    // Plant / producer
     final plant = Paint()
       ..color = const Color(0xFF15803D)
       ..strokeWidth = 5
@@ -1887,13 +1762,6 @@ class _BiologyIllustrationPainter extends CustomPainter {
             width: 35,
             height: 16),
         Paint()..color = const Color(0xFF22C55E));
-    canvas.drawOval(
-        Rect.fromCenter(
-            center: Offset(size.width * 0.34, size.height * 0.48),
-            width: 35,
-            height: 16),
-        Paint()..color = const Color(0xFF4DAD63));
-    // Simple consumer
     final animal = Paint()..color = const Color(0xFFB77945);
     canvas.drawOval(
         Rect.fromCenter(
@@ -1901,11 +1769,6 @@ class _BiologyIllustrationPainter extends CustomPainter {
             width: 62,
             height: 34),
         animal);
-    canvas.drawCircle(
-        Offset(size.width * 0.61, size.height * 0.58), 15, animal);
-    canvas.drawCircle(Offset(size.width * 0.615, size.height * 0.575), 2.5,
-        Paint()..color = Colors.white);
-    // Decomposer / mushroom
     final mushroomX = size.width * 0.79;
     canvas.drawRect(
         Rect.fromCenter(
@@ -1915,22 +1778,21 @@ class _BiologyIllustrationPainter extends CustomPainter {
         Rect.fromCenter(
             center: Offset(mushroomX, size.height - 55), width: 32, height: 17),
         Paint()..color = const Color(0xFFDC7865));
-    _label(canvas, 'Producer', Offset(size.width * 0.12, 18),
+    _label(canvas, 'Produsen', Offset(size.width * 0.12, 18),
         const Color(0xFF166534));
-    _label(canvas, 'Consumer', Offset(size.width * 0.43, 18),
+    _label(canvas, 'Konsumen', Offset(size.width * 0.43, 18),
         const Color(0xFF8A4B20));
-    _label(canvas, 'Decomposer', Offset(size.width * 0.69, size.height - 22),
+    _label(canvas, 'Dekomposer', Offset(size.width * 0.69, size.height - 22),
         const Color(0xFF9A3412));
-    final arrow = Paint()
-      ..color = const Color(0xFF739B78)
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(size.width * 0.34, size.height * 0.33),
-        Offset(size.width * 0.48, size.height * 0.33), arrow);
-    canvas.drawLine(Offset(size.width * 0.48, size.height * 0.33),
-        Offset(size.width * 0.44, size.height * 0.29), arrow);
-    canvas.drawLine(Offset(size.width * 0.48, size.height * 0.33),
-        Offset(size.width * 0.44, size.height * 0.37), arrow);
+  }
+
+  void _pillNode(Canvas canvas, Offset center, String text, Color color) {
+    final rect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: center, width: 88, height: 34),
+      const Radius.circular(17),
+    );
+    canvas.drawRRect(rect, Paint()..color = color);
+    _label(canvas, text, Offset(center.dx - 34, center.dy - 7), Colors.white);
   }
 
   void _organelle(Canvas canvas, Offset center, double radius, Color color) {
@@ -1938,18 +1800,6 @@ class _BiologyIllustrationPainter extends CustomPainter {
       Rect.fromCenter(
           center: center, width: radius * 2.1, height: radius * 1.35),
       Paint()..color = color.withValues(alpha: 0.82),
-    );
-    final inner = Paint()
-      ..color = Colors.white.withValues(alpha: 0.65)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawArc(
-      Rect.fromCenter(
-          center: center, width: radius * 1.3, height: radius * 0.7),
-      0.2,
-      4.8,
-      false,
-      inner,
     );
   }
 
@@ -1964,15 +1814,14 @@ class _BiologyIllustrationPainter extends CustomPainter {
         ),
       ),
       textDirection: TextDirection.ltr,
-    )..layout(maxWidth: 130);
+    )..layout(maxWidth: 150);
     painter.paint(canvas, offset);
   }
 
-  double _sin(double value) => math.sin(value);
-  double _cos(double value) => math.cos(value);
-
   @override
   bool shouldRepaint(covariant _BiologyIllustrationPainter oldDelegate) {
-    return oldDelegate.topicTitle != topicTitle;
+    return oldDelegate.visualType != visualType;
   }
 }
+
+  

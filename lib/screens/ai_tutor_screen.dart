@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
 import '../services/ai_tutor_service.dart';
+import '../views/widgets/bio_logo.dart';
 
 /// Layar chat BioBot (AI Tutor).
 ///
@@ -9,7 +10,9 @@ import '../services/ai_tutor_service.dart';
 /// sehingga API key Gemini tetap aman di server dan tidak pernah ikut
 /// ter-bundle ke aplikasi web.
 class AiTutorScreen extends StatefulWidget {
-  const AiTutorScreen({super.key});
+  const AiTutorScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<AiTutorScreen> createState() => _AiTutorScreenState();
@@ -33,6 +36,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
   ];
 
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _focus = FocusNode();
   final ScrollController _scrollController = ScrollController();
   final List<_ChatMessage> _messages = [];
   bool _isSending = false;
@@ -40,6 +44,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
   @override
   void dispose() {
     _controller.dispose();
+    _focus.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -53,6 +58,8 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
       _isSending = true;
     });
     _controller.clear();
+    // Pertahankan fokus agar keyboard Android TIDAK menutup setelah kirim.
+    if (preset == null) _focus.requestFocus();
     _scrollToBottom();
 
     String reply;
@@ -67,6 +74,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
       _messages.add(_ChatMessage(fromUser: false, text: reply));
       _isSending = false;
     });
+    if (preset == null) _focus.requestFocus();
     _scrollToBottom();
   }
 
@@ -86,6 +94,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F8F4),
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.embedded,
         backgroundColor: _primary,
         foregroundColor: Colors.white,
         title: const Column(
@@ -240,14 +249,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: _primary,
-              ),
-            ),
+            const BioLoader(size: 30),
             const SizedBox(width: 10),
             Text(
               'BioBot sedang menulis...',
@@ -280,10 +282,19 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
             Expanded(
               child: TextField(
                 controller: _controller,
-                enabled: !_isSending,
+                focusNode: _focus,
+                // readOnly (bukan enabled:false) supaya fokus & keyboard
+                // tidak hilang saat BioBot sedang menjawab.
+                readOnly: _isSending,
                 minLines: 1,
                 maxLines: 4,
+                // keyboard teks + tombol "kirim" (bukan Enter baris baru)
+                keyboardType: TextInputType.text,
+                textCapitalization: TextCapitalization.sentences,
+                enableSuggestions: true,
+                autocorrect: true,
                 textInputAction: TextInputAction.send,
+                onEditingComplete: () {}, // jangan unfocus otomatis
                 onSubmitted: (_) => _send(),
                 decoration: InputDecoration(
                   hintText: 'Tanya sesuatu tentang biologi...',

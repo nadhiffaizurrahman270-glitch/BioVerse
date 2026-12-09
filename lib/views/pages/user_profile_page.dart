@@ -1,6 +1,10 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/bio_logo.dart';
+import 'package:provider/provider.dart';
+
+import '../../controllers/user_controller.dart';
 import '../../services/avatar_storage.dart';
 import 'avatar_page.dart';
 
@@ -45,28 +49,24 @@ class _UserProfilePageState extends State<UserProfilePage> {
     super.dispose();
   }
 
-  // 1. Memuat profil pengguna. Saat backend belum tersedia, gunakan data default.
+  // Memuat profil asli dari UserController (cache lokal + server).
   Future<void> _loadProfile() async {
+    final users = context.read<UserController>();
     try {
-      final profile = <String, dynamic>{
-        'name': 'Siswa BioVerse',
-        'email': 'siswa@bioverse.com',
-        'avatar_index': 0,
-      };
-
-      _nameController.text = profile['name'] ?? profile['username'] ?? 'Siswa BioVerse';
-      _emailController.text = profile['email'] ?? 'siswa@bioverse.com';
-      _selectedAvatar = profile['avatar_index'] ?? profile['avatarIndex'] ?? 0;
+      if (users.profile == null) await users.load();
+      if (!mounted) return;
+      _nameController.text = users.profile?.name ?? '';
+      _emailController.text = users.profile?.email ?? '';
+      _selectedAvatar = users.avatarIndex;
       _customPhoto = await AvatarStorage.load();
+      if (users.profile == null) {
+        _loadError = 'Profil belum bisa dimuat dari server.';
+      }
     } catch (e) {
       _loadError = e.toString();
       debugPrint('Gagal memuat profil: $e');
     } finally {
-      if (mounted) {
-        setState(() {
-          _initialized = true;
-        });
-      }
+      if (mounted) setState(() => _initialized = true);
     }
   }
 
@@ -95,57 +95,40 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   Future<void> _saveProfile() async {
     final name = _nameController.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final users = context.read<UserController>();
 
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Silakan login kembali.'),
-        ),
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Nama tidak boleh kosong.')),
       );
       return;
     }
 
-    setState(() {
-      _loading = true;
-    });
+    setState(() => _loading = true);
 
-    String step = 'Memperbarui nama';
+    // Menyimpan ke server (PATCH /users/me) -> tersimpan di PostgreSQL.
+    final error = await users.update(name: name, avatarIndex: _selectedAvatar);
+    await users.reloadPhoto();
 
-    try {
-      await Future.delayed(const Duration(seconds: 1));
+    if (!mounted) return;
+    setState(() => _loading = false);
 
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profil berhasil diperbarui!'),
-          backgroundColor: primaryColor,
-        ),
+    if (error != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(error), backgroundColor: Colors.red.shade700),
       );
-
-      // Memberi tahu Dashboard bahwa profil telah diperbarui.
-      Navigator.pop(context, true);
-    } catch (e) {
-      debugPrint('Save profile gagal pada tahap: $step');
-      debugPrint('Detail error: $e');
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '$step gagal. Periksa koneksi dan konfigurasi.',
-          ),
-          duration: const Duration(seconds: 5),
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-        });
-      }
+      return;
     }
+
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Profil berhasil diperbarui!'),
+        backgroundColor: primaryColor,
+      ),
+    );
+    navigator.pop(true);
   }
 
   // Menampilkan PNG avatar.
@@ -198,10 +181,12 @@ class _UserProfilePageState extends State<UserProfilePage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 650),
           child: ListView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(16),
             children: [
               Container(
-                padding: const EdgeInsets.all(28),
+                padding: EdgeInsets.all(
+                  MediaQuery.sizeOf(context).width < 400 ? 18 : 28,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(24),
@@ -367,18 +352,14 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     if (!_initialized)
                       const Padding(
                         padding: EdgeInsets.all(20),
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            color: primaryColor,
-                          ),
-                        ),
+                        child: BioLoadingView(label: 'Memuat profil...', size: 48),
                       ),
 
                     if (_loadError != null && _initialized)
                       Padding(
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
-                          'Gagal memuat profil dari server API.\n$_loadError',
+                          _loadError!,
                           style: const TextStyle(
                             color: Colors.red,
                             fontSize: 12,
@@ -420,24 +401,6 @@ class _UserProfilePageState extends State<UserProfilePage> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// Dummy Class agar tidak error jika Halaman Avatar belum di-import
-class ChooseAvatarDummyPage extends StatelessWidget {
-  const ChooseAvatarDummyPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Choose Avatar')),
-      body: Center(
-        child: ElevatedButton(
-          onPressed: () => Navigator.pop(context, 0),
-          child: const Text('Pilih Avatar 1'),
         ),
       ),
     );

@@ -18,20 +18,36 @@ class _BookmarkPageState extends State<BookmarkPage> {
   String _searchQuery = '';
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<TopicController>().ensureLoaded();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final allTopics = Provider.of<TopicController>(context).topics;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FBF8),
+      appBar: AppBar(
+        title: const Text(
+          'Bookmark',
+          style: TextStyle(color: darkGreen, fontWeight: FontWeight.w800),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: darkGreen,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
       body: Column(
         children: [
-          // NAVBAR DENGAN TOMBOL PANAH KEMBALI
-          _buildNavbar(context),
 
           // KONTEN UTAMA
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(16),
               child: ValueListenableBuilder<List<String>>(
                 valueListenable: BookmarkController.bookmarkedTopicTitles,
                 builder: (context, savedTitles, _) {
@@ -50,7 +66,11 @@ class _BookmarkPageState extends State<BookmarkPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // HEADER & SEARCH BAR PRESISI
-                      Row(
+                      Wrap(
+                        spacing: 16,
+                        runSpacing: 12,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,9 +93,7 @@ class _BookmarkPageState extends State<BookmarkPage> {
                               ),
                             ],
                           ),
-                          const Spacer(),
-
-                          // SEARCH BAR DENGAN ALIGNMENT PRESISI
+                          // SEARCH BAR
                           Container(
                             width: 260,
                             height: 42,
@@ -96,6 +114,8 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: TextField(
+                                  keyboardType: TextInputType.text,
+                                  textInputAction: TextInputAction.search,
                                     onChanged: (val) {
                                       setState(() => _searchQuery = val);
                                     },
@@ -291,46 +311,6 @@ class _BookmarkPageState extends State<BookmarkPage> {
                   );
                 },
               ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNavbar(BuildContext context) {
-    return Container(
-      height: 76,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Colors.black.withValues(alpha: 0.06)),
-        ),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back_rounded, color: darkGreen),
-            onPressed: () => Navigator.pop(context),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: green,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.biotech, color: Colors.white, size: 22),
-          ),
-          const SizedBox(width: 10),
-          const Text(
-            'BioVerse',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: darkGreen,
             ),
           ),
         ],

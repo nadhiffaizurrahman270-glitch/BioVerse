@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/learning_stats.dart';
 
@@ -10,12 +13,22 @@ class LearningStatsController {
       'bioverse_completed_topics';
   static const String _lastStudyDateKey =
       'bioverse_last_study_date';
+  static const String _dailyKey = 'bioverse_daily_activity';
+
+  /// Riwayat harian disimpan maksimal sebanyak ini (hari).
+  static const int _maxDailyHistory = 60;
+
+  /// Naik setiap kali statistik berubah; UI memakainya untuk refresh otomatis.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
 
   static SharedPreferences? _prefs;
 
   static LearningStats _stats = const LearningStats();
 
   static Set<String> _completedTopics = {};
+
+  // Aktivitas per hari: 'YYYY-MM-DD' -> {'xp': n, 'quizzes': n}.
+  static Map<String, Map<String, int>> _daily = {};
 
   // Memuat data yang tersimpan.
   static Future<void> init() async {
@@ -34,12 +47,64 @@ class LearningStatsController {
         (prefs.getStringList(_completedTopicsKey) ?? [])
             .toSet();
 
+    _daily = _readDaily(prefs.getString(_dailyKey));
+
     // Periksa apakah streak masih berlaku.
     _checkStreak();
   }
 
   // Mengambil statistik belajar.
   static LearningStats get stats => _stats;
+
+  /// Aktivitas [count] hari terakhir, urut dari yang terlama ke HARI INI.
+  static List<DailyActivity> lastDays([int count = 7]) {
+    final now = DateTime.now();
+    return List.generate(count, (i) {
+      final day = DateTime(now.year, now.month, now.day - (count - 1 - i));
+      final entry = _daily[_dateKey(day)];
+      return DailyActivity(
+        date: day,
+        xp: entry?['xp'] ?? 0,
+        quizzes: entry?['quizzes'] ?? 0,
+      );
+    });
+  }
+
+  static void _addDaily({int xp = 0, int quizzes = 0}) {
+    final key = _dateKey(DateTime.now());
+    final entry = _daily.putIfAbsent(key, () => {'xp': 0, 'quizzes': 0});
+    entry['xp'] = (entry['xp'] ?? 0) + xp;
+    entry['quizzes'] = (entry['quizzes'] ?? 0) + quizzes;
+
+    // Buang riwayat yang terlalu lama.
+    if (_daily.length > _maxDailyHistory) {
+      final keys = _daily.keys.toList()..sort();
+      for (final old in keys.take(_daily.length - _maxDailyHistory)) {
+        _daily.remove(old);
+      }
+    }
+  }
+
+  static Map<String, Map<String, int>> _readDaily(String? raw) {
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return {};
+      final result = <String, Map<String, int>>{};
+      decoded.forEach((key, value) {
+        if (key is String && value is Map) {
+          result[key] = {
+            'xp': (value['xp'] is num) ? (value['xp'] as num).toInt() : 0,
+            'quizzes':
+                (value['quizzes'] is num) ? (value['quizzes'] as num).toInt() : 0,
+          };
+        }
+      });
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
 
   // Mengecek apakah topik sudah pernah diselesaikan.
   static bool isTopicCompleted(String topicTitle) {
@@ -64,6 +129,7 @@ class LearningStatsController {
 
     // Aktivitas belajar dicatat setiap kuis selesai.
     _recordStudyActivity();
+    _addDaily(quizzes: 1);
 
     // Jika topik sudah pernah diselesaikan,
     // tidak memberikan XP lagi.
@@ -82,6 +148,8 @@ class LearningStatsController {
     if (score == totalQuestions) {
       earnedXp += 25;
     }
+
+    _addDaily(xp: earnedXp);
 
     _stats = LearningStats(
       totalXp: _stats.totalXp + earnedXp,
@@ -198,6 +266,10 @@ class LearningStatsController {
       _completedTopicsKey,
       _completedTopics.toList(),
     );
+
+    await prefs.setString(_dailyKey, jsonEncode(_daily));
+
+    changes.value++;
   }
 
   // Memastikan data sudah dimuat.

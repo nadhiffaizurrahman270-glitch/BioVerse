@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/biology_topic.dart';
 import '../services/topic_service.dart';
 
@@ -7,28 +8,32 @@ class TopicController extends ChangeNotifier {
 
   List<BiologyTopic> topics = [];
   bool isLoading = false;
+  bool hasLoaded = false;
   String? errorMessage;
 
+  /// Memuat materi hanya jika belum pernah berhasil dimuat. Aman dipanggil
+  /// dari banyak halaman sekaligus (tidak membuat request ganda).
+  Future<void> ensureLoaded() async {
+    if (hasLoaded || isLoading) return;
+    await fetchTopics();
+  }
+
+  /// Memuat ulang dari server (pull-to-refresh / tombol "Coba lagi").
   Future<void> fetchTopics() async {
+    if (isLoading) return;
     isLoading = true;
     errorMessage = null;
     notifyListeners();
 
     try {
       topics = await _topicService.getAllTopics();
-      debugPrint('Topik berhasil dimuat: ${topics.length}');
+      hasLoaded = true;
     } catch (e) {
-      errorMessage = e.toString();
-      debugPrint("Gagal mengambil topik: $e");
+      errorMessage = e.toString().replaceFirst('Exception: ', '');
+      debugPrint('Gagal mengambil topik: $e');
     } finally {
       isLoading = false;
       notifyListeners();
     }
-  }
-
-  // Method penunjang untuk dipanggil FutureBuilder di dashboard_page.dart
-  Future<List<BiologyTopic>> getTopics() async {
-    await fetchTopics();
-    return topics;
   }
 }

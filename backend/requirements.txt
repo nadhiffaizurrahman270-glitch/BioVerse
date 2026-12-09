@@ -1,14 +1,13 @@
-fastapi
-uvicorn[standard]
-sqlalchemy
-psycopg[binary]
-psycopg2-binary
-pydantic[email]
-passlib[bcrypt]
-bcrypt==4.0.1
-python-jose[cryptography]
-python-multipart
-google-genai
-google-auth
-requests
-python-dotenv
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+psycopg[binary]>=3.2        # driver PostgreSQL (psycopg 3); psycopg2 tidak dipakai lagi
+pydantic[email]>=2.7
+passlib>=1.7.4              # hanya untuk PBKDF2 (tanpa extra [bcrypt])
+bcrypt>=4.0                 # verifikasi hash bcrypt lama, dipanggil langsung
+python-jose[cryptography]>=3.3
+python-multipart>=0.0.9     # wajib untuk OAuth2PasswordRequestForm (login)
+python-dotenv>=1.0
+google-auth>=2.30           # verifikasi id_token Google Login
+requests>=2.31              # dibutuhkan google-auth & smoke_test.py
+google-genai>=1.0           # BioBot (Gemini)

@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import '../widgets/bio_logo.dart';
+import '../widgets/learning_chart.dart';
 import 'package:flutter_projek_1/controllers/learning_stats_controller.dart';
 import 'package:flutter_projek_1/controllers/progress_controller.dart';
 import 'package:flutter_projek_1/models/quiz_progress.dart';
 
 
 class ProgressPage extends StatefulWidget {
-  const ProgressPage({super.key});
+  const ProgressPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   State<ProgressPage> createState() => _ProgressPageState();
@@ -38,7 +42,19 @@ class _ProgressPageState extends State<ProgressPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Refresh otomatis setiap kali kuis selesai / XP berubah.
+    return AnimatedBuilder(
+      animation: Listenable.merge([
+        ProgressController.changes,
+        LearningStatsController.changes,
+      ]),
+      builder: (context, _) => _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     final stats = LearningStatsController.stats;
+    _userProgress = ProgressController.getAllProgress();
 
     final filteredProgress = _userProgress.entries.where((entry) {
       return entry.key.toLowerCase().contains(_searchQuery.toLowerCase());
@@ -46,15 +62,23 @@ class _ProgressPageState extends State<ProgressPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FBF8),
+      appBar: AppBar(
+        automaticallyImplyLeading: !widget.embedded,
+        title: const Text(
+          'Progres Belajar',
+          style: TextStyle(color: darkGreen, fontWeight: FontWeight.w800),
+        ),
+        backgroundColor: Colors.white,
+        foregroundColor: darkGreen,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+      ),
       body: Column(
         children: [
-          // NAVBAR KONSISTEN
-          _buildNavbar(context),
-
           // KONTEN UTAMA
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: green))
+                ? const BioLoadingView(label: 'Memuat progres...')
                 : SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
                     child: Column(
@@ -91,59 +115,52 @@ class _ProgressPageState extends State<ProgressPage> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 20),
+
+                        // GRAFIK AKTIVITAS 7 HARI (data nyata)
+                        const LearningChart(),
                         const SizedBox(height: 28),
 
                         // HEADER RIWAYAT & SEARCH BAR
-                        Row(
-                          children: [
-                            const Text(
-                              'Riwayat Pembelajaran',
-                              style: TextStyle(
-                                color: darkGreen,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const Spacer(),
-                            Container(
-                              width: 260,
-                              height: 42,
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 14),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(21),
-                                border:
-                                    Border.all(color: const Color(0xFFE3ECE5)),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.search_rounded,
-                                      color: Color(0xFF68766D), size: 18),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: TextField(
-                                      onChanged: (val) {
-                                        setState(() => _searchQuery = val);
-                                      },
-                                      textAlignVertical:
-                                          TextAlignVertical.center,
-                                      decoration: const InputDecoration(
-                                        hintText: 'Cari riwayat kuis...',
-                                        hintStyle: TextStyle(
-                                            color: Color(0xFF9EAFA4),
-                                            fontSize: 13),
-                                        border: InputBorder.none,
-                                        isCollapsed: true,
-                                        contentPadding: EdgeInsets.zero,
-                                      ),
-                                    ),
+                        const Text(
+                          'Riwayat Pembelajaran',
+                          style: TextStyle(
+                            color: darkGreen,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: const Color(0xFFE3ECE5)),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.search_rounded,
+                                  color: Color(0xFF68766D), size: 18),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  keyboardType: TextInputType.text,
+                                  textInputAction: TextInputAction.search,
+                                  onChanged: (val) =>
+                                      setState(() => _searchQuery = val),
+                                  decoration: const InputDecoration(
+                                    hintText: 'Cari riwayat kuis...',
+                                    hintStyle: TextStyle(
+                                        color: Color(0xFF9EAFA4), fontSize: 13),
+                                    border: InputBorder.none,
+                                    isCollapsed: true,
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 14),
 
@@ -203,48 +220,6 @@ class _ProgressPageState extends State<ProgressPage> {
     );
   }
 
-  Widget _buildNavbar(BuildContext context) {
-    return Container(
-      height: 76,
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border:
-            Border(bottom: BorderSide(color: Colors.black.withValues(alpha: 0.06))),
-      ),
-      child: Row(
-        children: [
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, color: darkGreen),
-                onPressed: () => Navigator.pop(context),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: green,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.biotech, color: Colors.white, size: 22),
-              ),
-              const SizedBox(width: 10),
-              const Text(
-                'BioVerse',
-                style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: darkGreen),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _statBox({
     required IconData icon,
     required Color color,
@@ -262,17 +237,23 @@ class _ProgressPageState extends State<ProgressPage> {
         children: [
           Icon(icon, color: color, size: 28),
           const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              color: darkGreen,
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: darkGreen,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Color(0xFF68766D), fontSize: 11),
           ),
         ],
@@ -300,12 +281,16 @@ class _ProgressPageState extends State<ProgressPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  color: darkGreen,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: darkGreen,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               if (isCompleted)
