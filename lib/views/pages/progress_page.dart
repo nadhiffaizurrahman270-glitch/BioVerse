@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../widgets/bio_logo.dart';
+import '../widgets/learning_chart.dart';
 import 'package:flutter_projek_1/controllers/learning_stats_controller.dart';
 import 'package:flutter_projek_1/controllers/progress_controller.dart';
 import 'package:flutter_projek_1/models/quiz_progress.dart';
@@ -114,6 +115,10 @@ class _ProgressPageState extends State<ProgressPage> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 20),
+
+                        // GRAFIK AKTIVITAS 7 HARI (data nyata)
+                        const LearningChart(),
                         const SizedBox(height: 28),
 
                         // HEADER RIWAYAT & SEARCH BAR

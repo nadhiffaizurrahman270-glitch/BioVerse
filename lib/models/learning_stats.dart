@@ -17,3 +17,14 @@ class LearningStats {
 
   double get levelProgress => xpInCurrentLevel / xpForNextLevel;
 }
+
+/// Ringkasan aktivitas belajar pada satu hari (untuk grafik statistik).
+class DailyActivity {
+  final DateTime date;
+  final int xp;
+  final int quizzes;
+
+  const DailyActivity({required this.date, this.xp = 0, this.quizzes = 0});
+
+  bool get isEmpty => xp == 0 && quizzes == 0;
+}
