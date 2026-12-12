@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
+import 'leaderboard_page.dart';
 import '../../controllers/bookmark_controller.dart';
 import '../../controllers/learning_stats_controller.dart';
 import '../../controllers/user_controller.dart';
@@ -152,6 +152,11 @@ class AccountPage extends StatelessWidget {
                       trailingText: list.isEmpty ? null : '${list.length}',
                       onTap: () => _push(context, const BookmarkPage()),
                     ),
+                  ),
+                                    _MenuTile(  
+                    icon: Icons.emoji_events_outlined,
+                    title: 'Papan Peringkat',
+                    onTap: () => _push(context, const LeaderboardPage()),
                   ),
                   _MenuTile(
                     icon: Icons.workspace_premium_outlined,

@@ -4,7 +4,7 @@ import '../widgets/learning_chart.dart';
 import 'package:flutter_projek_1/controllers/learning_stats_controller.dart';
 import 'package:flutter_projek_1/controllers/progress_controller.dart';
 import 'package:flutter_projek_1/models/quiz_progress.dart';
-
+import '../widgets/leaderboard_preview_card.dart';
 
 class ProgressPage extends StatefulWidget {
   const ProgressPage({super.key, this.embedded = false});
@@ -119,7 +119,10 @@ class _ProgressPageState extends State<ProgressPage> {
 
                         // GRAFIK AKTIVITAS 7 HARI (data nyata)
                         const LearningChart(),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 14),
+
+                        const LeaderboardPreviewCard(),
+                        const SizedBox(height: 14),
 
                         // HEADER RIWAYAT & SEARCH BAR
                         const Text(

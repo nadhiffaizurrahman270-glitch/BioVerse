@@ -1,0 +1,99 @@
+name: Build Android APK
+
+# Cara merilis:  git tag v1.0.0  &&  git push origin v1.0.0
+# -> APK otomatis dibuat dan dipasang di halaman "Releases" repo ini.
+# Bisa juga dijalankan manual: tab Actions > Build Android APK > Run workflow
+# (hasilnya berupa artifact yang bisa diunduh, tanpa membuat Release).
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write # dibutuhkan untuk membuat GitHub Release
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17' # jika build gagal karena versi Java, ganti ke '21'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Repo ini belum punya folder android/? Buat otomatis (jaring pengaman).
+      # Disarankan tetap menjalankan tools/setup_android.ps1 sekali lalu commit android/.
+      - name: Siapkan folder android jika belum ada
+        run: |
+          if [ ! -d android ]; then
+            flutter create --platforms=android --project-name flutter_projek_1 --org com.bioverse .
+            M=android/app/src/main/AndroidManifest.xml
+            sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$M"
+            sed -i 's#android:label="[^"]*"#android:label="BioVerse"#' "$M"
+          fi
+
+      # Tanpa secret di bawah, APK ditandatangani kunci DEBUG (cukup untuk dibagikan
+      # lewat GitHub). Untuk kunci rilis sendiri, lihat PUBLISH_ANDROID.md.
+      - name: Siapkan tanda tangan rilis (opsional)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
+              "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" "$KEY_ALIAS" > android/key.properties
+            echo "Memakai keystore rilis."
+          else
+            echo "Keystore tidak ditemukan: memakai kunci debug."
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Variabel repo (Settings > Secrets and variables > Actions > Variables):
+      #   API_BASE_URL             = https://api.domainmu/api/v1  (opsional)
+      #   GOOGLE_SERVER_CLIENT_ID  = Client ID web Google          (opsional)
+      - name: Build APK
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
+        run: |
+          ARGS=(--release --build-number="$GITHUB_RUN_NUMBER")
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then ARGS+=(--build-name="${GITHUB_REF_NAME#v}"); fi
+          if [ -n "$API_BASE_URL" ]; then ARGS+=(--dart-define=API_BASE_URL="$API_BASE_URL"); fi
+          if [ -n "$GOOGLE_SERVER_CLIENT_ID" ]; then ARGS+=(--dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"); fi
+          flutter build apk "${ARGS[@]}"
+
+      - name: Ganti nama APK
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then NAME="BioVerse-${GITHUB_REF_NAME}.apk"; else NAME="BioVerse-dev.apk"; fi
+          cp build/app/outputs/flutter-apk/app-release.apk "$NAME"
+          echo "APK_NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Unggah artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: ${{ env.APK_NAME }}
+
+      - name: Publikasikan ke GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.APK_NAME }}
+          generate_release_notes: true
