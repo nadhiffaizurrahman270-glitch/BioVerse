@@ -26,7 +26,7 @@ from passlib.context import CryptContext
 from sqlalchemy import func, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
-
+import progress_api
 import models
 import schemas
 from database import engine, get_db
@@ -658,6 +658,7 @@ def get_leaderboard(
         for index, row in enumerate(rows, start=1)
     ]
 
+app.include_router(progress_api.build_router(get_session, get_current_user))
 
 # ==========================================
 # BIOBOT AI TUTOR (Gemini)
