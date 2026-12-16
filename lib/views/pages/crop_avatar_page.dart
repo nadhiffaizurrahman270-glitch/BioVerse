@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/material.dart';
+import '../../theme/bio_theme.dart';
 
 /// Halaman crop foto profil (rasio 1:1, bentuk lingkaran).
 /// Mengembalikan [Uint8List] hasil crop lewat Navigator.pop, atau null jika dibatalkan.
@@ -44,10 +45,10 @@ class _CropAvatarPageState extends State<CropAvatarPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundGreen,
+      backgroundColor: context.bg(backgroundGreen),
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: primaryGreen,
+        backgroundColor: context.bg(Colors.white),
+        foregroundColor: context.fg(primaryGreen),
         elevation: 0,
         title: const Text(
           'Crop Foto',
@@ -75,9 +76,9 @@ class _CropAvatarPageState extends State<CropAvatarPage> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Geser dan cubit untuk mengatur area foto.',
-                style: TextStyle(color: Colors.black54, fontSize: 13),
+                style: TextStyle(color: context.fg(Colors.black54), fontSize: 13),
               ),
               const SizedBox(height: 14),
               Row(
@@ -87,7 +88,7 @@ class _CropAvatarPageState extends State<CropAvatarPage> {
                       onPressed:
                           _cropping ? null : () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: primaryGreen,
+                        foregroundColor: context.fg(primaryGreen),
                         side: const BorderSide(color: primaryGreen),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(

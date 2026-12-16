@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/biology_topic.dart';
+import '../../theme/bio_theme.dart';
 
 /// Cara mengurutkan daftar materi.
 enum TopicSort {
@@ -196,15 +197,15 @@ class _FilterChip extends StatelessWidget {
         onSelected: (_) => onTap(),
         showCheckmark: false,
         visualDensity: VisualDensity.compact,
-        selectedColor: const Color(0xFFD9F2E1),
-        backgroundColor: Colors.white,
+        selectedColor: context.bg(const Color(0xFFD9F2E1)),
+        backgroundColor: context.bg(Colors.white),
         side: BorderSide(
-          color: selected ? TopicFilterBar._green : const Color(0xFFE0EAE3),
+          color: selected ? TopicFilterBar._green : context.line(Color(0xFFE0EAE3)),
         ),
         labelStyle: TextStyle(
           fontSize: 12.5,
           fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-          color: selected ? const Color(0xFF0B5A32) : const Color(0xFF3F4F45),
+          color: selected ? context.fg(Color(0xFF0B5A32)) : context.fg(Color(0xFF3F4F45)),
         ),
       ),
     );
@@ -230,11 +231,11 @@ class _SortButton extends StatelessWidget {
             value: s,
             child: Row(
               children: [
-                Icon(s.icon, size: 18, color: TopicFilterBar._green),
+                Icon(s.icon, size: 18, color: context.fg(TopicFilterBar._green)),
                 const SizedBox(width: 10),
                 Expanded(child: Text(s.label)),
                 if (s == current)
-                  const Icon(Icons.check_rounded, size: 18, color: TopicFilterBar._green),
+                  Icon(Icons.check_rounded, size: 18, color: context.fg(TopicFilterBar._green)),
               ],
             ),
           ),
@@ -243,16 +244,16 @@ class _SortButton extends StatelessWidget {
         height: 34,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFFD9F2E1) : Colors.white,
+          color: active ? context.bg(Color(0xFFD9F2E1)) : context.bg(Colors.white),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: active ? TopicFilterBar._green : const Color(0xFFE0EAE3),
+            color: active ? TopicFilterBar._green : context.line(Color(0xFFE0EAE3)),
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(current.icon, size: 16, color: TopicFilterBar._green),
+            Icon(current.icon, size: 16, color: context.fg(TopicFilterBar._green)),
             const SizedBox(width: 6),
             Text(
               active ? current.label : 'Urutkan',

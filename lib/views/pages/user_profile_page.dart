@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../controllers/user_controller.dart';
 import '../../services/avatar_storage.dart';
 import 'avatar_page.dart';
+import '../../theme/bio_theme.dart';
 
 class UserProfilePage extends StatefulWidget {
   const UserProfilePage({super.key});
@@ -139,8 +140,8 @@ class _UserProfilePageState extends State<UserProfilePage> {
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: context.bg(Colors.white),
         shape: BoxShape.circle,
       ),
       clipBehavior: Clip.antiAlias,
@@ -170,11 +171,11 @@ class _UserProfilePageState extends State<UserProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundColor,
+      backgroundColor: context.bg(backgroundColor),
       appBar: AppBar(
         title: const Text('Edit Profile'),
-        backgroundColor: Colors.white,
-        foregroundColor: darkColor,
+        backgroundColor: context.bg(Colors.white),
+        foregroundColor: context.fg(darkColor),
         elevation: 0,
       ),
       body: Center(
@@ -188,7 +189,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                   MediaQuery.sizeOf(context).width < 400 ? 18 : 28,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.bg(Colors.white),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
@@ -201,21 +202,21 @@ class _UserProfilePageState extends State<UserProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Your Profile',
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.bold,
-                        color: darkColor,
+                        color: context.fg(darkColor),
                       ),
                     ),
 
                     const SizedBox(height: 8),
 
-                    const Text(
+                    Text(
                       'Personalisasi identitasmu di BioVerse.',
                       style: TextStyle(
-                        color: Colors.black54,
+                        color: context.fg(Colors.black54),
                       ),
                     ),
 
@@ -242,22 +243,22 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
                           const SizedBox(height: 14),
 
-                          const Text(
+                          Text(
                             'Your Avatar',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: darkColor,
+                              color: context.fg(darkColor),
                             ),
                           ),
 
                           const SizedBox(height: 6),
 
-                          const Text(
+                          Text(
                             'Pilih karakter favoritmu untuk BioVerse.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: Colors.black54,
+                              color: context.fg(Colors.black54),
                               fontSize: 13,
                             ),
                           ),
@@ -274,7 +275,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             ),
                             label: const Text('Change Avatar'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: primaryColor,
+                              foregroundColor: context.fg(primaryColor),
                               side: const BorderSide(
                                 color: primaryColor,
                               ),
@@ -294,11 +295,11 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     const SizedBox(height: 32),
 
                     // Nama pengguna.
-                    const Text(
+                    Text(
                       'Full Name',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: darkColor,
+                        color: context.fg(darkColor),
                       ),
                     ),
 
@@ -328,11 +329,11 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     const SizedBox(height: 20),
 
                     // Email Address
-                    const Text(
+                    Text(
                       'Email Address',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
-                        color: darkColor,
+                        color: context.fg(darkColor),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -342,7 +343,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       decoration: InputDecoration(
                         prefixIcon: const Icon(Icons.email_outlined),
                         filled: true,
-                        fillColor: const Color(0xFFF5F7F5),
+                        fillColor: context.bg(Color(0xFFF5F7F5)),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -360,8 +361,8 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         padding: const EdgeInsets.only(top: 12),
                         child: Text(
                           _loadError!,
-                          style: const TextStyle(
-                            color: Colors.red,
+                          style: TextStyle(
+                            color: context.fg(Colors.red),
                             fontSize: 12,
                           ),
                         ),

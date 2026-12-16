@@ -8,7 +8,9 @@ import '../widgets/bio_logo.dart';
 import '../widgets/motion.dart';
 import '../widgets/topic_icon.dart';
 import 'login_page.dart';
-import 'topic_detail_page.dart';
+import 'learning_path_page.dart';
+import '../../theme/bio_theme.dart';
+import '../widgets/display_settings.dart';
 
 /// Landing page BioVerse (tamu / belum login).
 ///
@@ -79,7 +81,7 @@ class _HomePageState extends State<HomePage> {
   void _openTopic(BiologyTopic topic) => Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => TopicDetailPage(topic: topic, isGuest: true),
+          builder: (_) => LearningPathPage(topic: topic, isGuest: true),
         ),
       );
 
@@ -117,7 +119,7 @@ class _HomePageState extends State<HomePage> {
     final hPad = width < 600 ? 16.0 : 24.0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8F5),
+      backgroundColor: context.bg(Color(0xFFF4F8F5)),
       body: Stack(
         children: [
           SingleChildScrollView(
@@ -177,7 +179,7 @@ class _HomePageState extends State<HomePage> {
         curve: Curves.easeOutCubic,
         padding: EdgeInsets.only(top: topInset),
         decoration: BoxDecoration(
-          color: solid ? Colors.white.withValues(alpha: 0.97) : Colors.transparent,
+          color: solid ? context.bg(Colors.white.withValues(alpha: 0.97)) : Colors.transparent,
           boxShadow: solid
               ? [
                   BoxShadow(
@@ -241,8 +243,8 @@ class _HomePageState extends State<HomePage> {
           child: FilledButton(
             onPressed: _login,
             style: FilledButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: HomePage.darkGreen,
+              backgroundColor: context.bg(Colors.white),
+              foregroundColor: context.fg(HomePage.darkGreen),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
             ),
@@ -275,15 +277,21 @@ class _HomePageState extends State<HomePage> {
             onClear: _clearSearch,
             onChanged: _onQueryChanged,
             onSubmitted: _onSubmitted,
-            fill: const Color(0xFFF0F5F1),
+            fill: context.bg(const Color(0xFFF0F5F1)),
           ),
         ),
         const SizedBox(width: 6),
         IconButton(
+          tooltip: 'Tampilan',
+          onPressed: () => showDisplaySettings(context),
+          icon: const Icon(Icons.text_fields_rounded),
+          color: context.fg(HomePage.green),
+        ),
+        IconButton(
           tooltip: 'Sign in',
           onPressed: _login,
           icon: const Icon(Icons.account_circle_rounded, size: 30),
-          color: HomePage.green,
+          color: context.fg(HomePage.green),
         ),
       ],
     );
@@ -369,14 +377,14 @@ class _HomePageState extends State<HomePage> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'EXPLORE & DISCOVER',
                         style: TextStyle(
-                          color: HomePage.green,
+                          color: context.fg(HomePage.green),
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1.3,
@@ -386,7 +394,7 @@ class _HomePageState extends State<HomePage> {
                       Text(
                         'Materi Biologi',
                         style: TextStyle(
-                          color: HomePage.darkGreen,
+                          color: context.fg(HomePage.darkGreen),
                           fontSize: 25,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.4,
@@ -399,13 +407,13 @@ class _HomePageState extends State<HomePage> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: HomePage.paleGreen,
+                      color: context.bg(HomePage.paleGreen),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
                       '${topics.length} materi',
-                      style: const TextStyle(
-                        color: HomePage.green,
+                      style: TextStyle(
+                        color: context.fg(HomePage.green),
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
                       ),
@@ -425,7 +433,7 @@ class _HomePageState extends State<HomePage> {
               onClear: _clearSearch,
               onChanged: _onQueryChanged,
               onSubmitted: _onSubmitted,
-              fill: Colors.white,
+              fill: context.bg(Colors.white),
               bordered: true,
             ),
           ),
@@ -489,7 +497,7 @@ class _SearchField extends StatelessWidget {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(26),
       borderSide: bordered
-          ? const BorderSide(color: Color(0xFFE0EAE3))
+          ? BorderSide(color: context.line(Color(0xFFE0EAE3)))
           : BorderSide.none,
     );
 
@@ -509,7 +517,7 @@ class _SearchField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: const TextStyle(color: Color(0xFF8DA295), fontSize: 14),
-          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF5E7467)),
+          prefixIcon: Icon(Icons.search_rounded, color: context.fg(Color(0xFF5E7467))),
           suffixIcon: showClear
               ? IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
@@ -562,9 +570,9 @@ class _Hero extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.14),
+              color: context.bg(Colors.white.withValues(alpha: 0.14)),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+              border: Border.all(color: context.line(Colors.white.withValues(alpha: 0.2))),
             ),
             child: const Text(
               'INTERACTIVE BIOLOGY LEARNING',
@@ -611,7 +619,7 @@ class _Hero extends StatelessWidget {
             hoverScale: 1.015,
             pressScale: 0.98,
             child: Material(
-              color: Colors.white,
+              color: context.bg(Colors.white),
               borderRadius: BorderRadius.circular(28),
               child: InkWell(
                 borderRadius: BorderRadius.circular(28),
@@ -619,14 +627,14 @@ class _Hero extends StatelessWidget {
                 child: Container(
                   height: 52,
                   padding: const EdgeInsets.symmetric(horizontal: 18),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.search_rounded, color: HomePage.green),
+                      Icon(Icons.search_rounded, color: context.fg(HomePage.green)),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           'Cari materi biologi...',
-                          style: TextStyle(color: Color(0xFF7C9185), fontSize: 14.5),
+                          style: TextStyle(color: context.fg(Color(0xFF7C9185)), fontSize: 14.5),
                         ),
                       ),
                     ],
@@ -668,7 +676,7 @@ class _Hero extends StatelessWidget {
                     onPressed: onAi,
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
-                      side: BorderSide(color: Colors.white.withValues(alpha: 0.7)),
+                      side: BorderSide(color: context.line(Colors.white.withValues(alpha: 0.7))),
                       padding: const EdgeInsets.symmetric(vertical: 15),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -723,7 +731,7 @@ class _Hero extends StatelessWidget {
                 height: 190,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.07),
+                  color: context.bg(Colors.white.withValues(alpha: 0.07)),
                 ),
               ),
             ),
@@ -738,7 +746,7 @@ class _Hero extends StatelessWidget {
                 height: 70,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.15), width: 2),
+                  border: Border.all(color: context.line(Colors.white.withValues(alpha: 0.15)), width: 2),
                 ),
               ),
             ),
@@ -799,7 +807,7 @@ class _FloatingLogoState extends State<_FloatingLogo>
             padding: const EdgeInsets.all(34),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white,
+              color: context.bg(Colors.white),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.18),
@@ -830,7 +838,7 @@ class _FeatureStrip extends StatelessWidget {
     ];
 
     return SizedBox(
-      height: 76,
+      height: 76 * context.textGrowth,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
@@ -843,9 +851,9 @@ class _FeatureStrip extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.bg(Colors.white),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE3ECE5)),
+                border: Border.all(color: context.line(Color(0xFFE3ECE5))),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -857,7 +865,7 @@ class _FeatureStrip extends StatelessWidget {
                       color: color.withValues(alpha: 0.13),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(icon, color: color, size: 22),
+                    child: Icon(icon, color: context.fg(color), size: 22),
                   ),
                   const SizedBox(width: 10),
                   Column(
@@ -866,15 +874,15 @@ class _FeatureStrip extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 13.5,
-                          color: HomePage.darkGreen,
+                          color: context.fg(HomePage.darkGreen),
                         ),
                       ),
                       Text(
                         subtitle,
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF68766D)),
+                        style: TextStyle(fontSize: 11.5, color: context.fg(Color(0xFF68766D))),
                       ),
                     ],
                   ),
@@ -905,7 +913,7 @@ class _TopicRow extends StatelessWidget {
       pressScale: 0.975,
       hoverLift: 2,
       child: Material(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -914,7 +922,7 @@ class _TopicRow extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(10, 10, 8, 10),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE3ECE5)),
+              border: Border.all(color: context.line(Color(0xFFE3ECE5))),
             ),
             child: Row(
               children: [
@@ -925,7 +933,7 @@ class _TopicRow extends StatelessWidget {
                     color: visual.color.withValues(alpha: 0.13),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(visual.icon, color: visual.color, size: 27),
+                  child: Icon(visual.icon, color: context.fg(visual.color), size: 27),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -937,10 +945,10 @@ class _TopicRow extends StatelessWidget {
                         topic.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          color: HomePage.darkGreen,
+                          color: context.fg(HomePage.darkGreen),
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -948,7 +956,7 @@ class _TopicRow extends StatelessWidget {
                         topic.description,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF68766D)),
+                        style: TextStyle(fontSize: 12, color: context.fg(Color(0xFF68766D))),
                       ),
                       const SizedBox(height: 6),
                       Row(
@@ -991,7 +999,7 @@ class _MiniChip extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: color,
+            color: context.fg(color),
             fontSize: 10.5,
             fontWeight: FontWeight.w800,
           ),
@@ -1022,28 +1030,28 @@ class _StateBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE3ECE5)),
+        border: Border.all(color: context.line(Color(0xFFE3ECE5))),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 40, color: HomePage.green),
+          Icon(icon, size: 40, color: context.fg(HomePage.green)),
           const SizedBox(height: 10),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: HomePage.darkGreen,
+              color: context.fg(HomePage.darkGreen),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54, fontSize: 13.5),
+            style: TextStyle(color: context.fg(Colors.black54), fontSize: 13.5),
           ),
           if (onAction != null) ...[
             const SizedBox(height: 14),
@@ -1073,11 +1081,11 @@ class _AiBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFFE8F8EC), Color(0xFFD3F0DC)],
+          gradient: LinearGradient(
+            colors: [context.bg(Color(0xFFE8F8EC)), context.bg(Color(0xFFD3F0DC))],
           ),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFBFE5CB)),
+          border: Border.all(color: context.line(Color(0xFFBFE5CB))),
         ),
         child: Row(
           children: [
@@ -1091,7 +1099,7 @@ class _AiBanner extends StatelessWidget {
               child: const Icon(Icons.smart_toy_rounded, color: Colors.white),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1099,19 +1107,19 @@ class _AiBanner extends StatelessWidget {
                     'Bingung dengan materinya?',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      color: HomePage.darkGreen,
+                      color: context.fg(HomePage.darkGreen),
                       fontSize: 14.5,
                     ),
                   ),
                   SizedBox(height: 2),
                   Text(
                     'Tanya BioBot, tutor AI biologi gratis.',
-                    style: TextStyle(color: Color(0xFF4B6355), fontSize: 12.5),
+                    style: TextStyle(color: context.fg(Color(0xFF4B6355)), fontSize: 12.5),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_rounded, color: HomePage.green),
+            Icon(Icons.arrow_forward_rounded, color: context.fg(HomePage.green)),
           ],
         ),
       ),
@@ -1181,7 +1189,7 @@ class _BenefitsCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
+                    color: context.bg(Colors.white.withValues(alpha: 0.12)),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(

@@ -3,6 +3,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 
 import '../services/ai_tutor_service.dart';
 import '../views/widgets/bio_logo.dart';
+import '../theme/bio_theme.dart';
 
 /// Layar chat BioBot (AI Tutor).
 ///
@@ -92,7 +93,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F8F4),
+      backgroundColor: context.bg(Color(0xFFF3F8F4)),
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,
         backgroundColor: _primary,
@@ -154,23 +155,23 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                   color: _primary.withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.smart_toy, color: _primary, size: 38),
+                child: Icon(Icons.smart_toy, color: context.fg(_primary), size: 38),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Halo, saya BioBot!',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF12372A),
+                  color: context.fg(Color(0xFF12372A)),
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Tanyakan apa saja tentang biologi: DNA & genetika, sel, '
                 'virus, atau ekosistem.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.black54, height: 1.5),
+                style: TextStyle(color: context.fg(Colors.black54), height: 1.5),
               ),
               const SizedBox(height: 24),
               Wrap(
@@ -181,7 +182,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                     .map(
                       (suggestion) => ActionChip(
                         label: Text(suggestion),
-                        backgroundColor: Colors.white,
+                        backgroundColor: context.bg(Colors.white),
                         side: BorderSide(
                           color: _primary.withValues(alpha: 0.25),
                         ),
@@ -207,7 +208,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isUser ? _primary : Colors.white,
+          color: isUser ? _primary : context.bg(Colors.white),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
@@ -229,7 +230,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
             : MarkdownBody(
                 data: message.text,
                 styleSheet: MarkdownStyleSheet(
-                  p: const TextStyle(height: 1.5, color: Color(0xFF1F2937)),
+                  p: TextStyle(height: 1.5, color: context.fg(Color(0xFF1F2937))),
                 ),
               ),
       ),
@@ -243,7 +244,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.bg(Colors.white),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -253,7 +254,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
             const SizedBox(width: 10),
             Text(
               'BioBot sedang menulis...',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              style: TextStyle(color: context.fg(Colors.grey.shade600), fontSize: 13),
             ),
           ],
         ),
@@ -267,7 +268,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.bg(Colors.white),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.06),
@@ -299,7 +300,7 @@ class _AiTutorScreenState extends State<AiTutorScreen> {
                 decoration: InputDecoration(
                   hintText: 'Tanya sesuatu tentang biologi...',
                   filled: true,
-                  fillColor: const Color(0xFFF3F8F4),
+                  fillColor: context.bg(Color(0xFFF3F8F4)),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,

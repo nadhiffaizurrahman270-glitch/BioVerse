@@ -12,6 +12,7 @@ import '../widgets/bio_avatar.dart';
 import '../widgets/bio_logo.dart';
 import '../widgets/motion.dart';
 import 'login_page.dart';
+import '../../theme/bio_theme.dart';
 
 /// Papan peringkat: podium 3 teratas, daftar pemain, dan bar "peringkat kamu".
 class LeaderboardPage extends StatefulWidget {
@@ -80,26 +81,26 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     final myId = users.profile?.id;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F8F5),
+      backgroundColor: context.bg(Color(0xFFF4F8F5)),
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.emoji_events_rounded, color: Color(0xFFF59E0B)),
+            Icon(Icons.emoji_events_rounded, color: context.fg(Color(0xFFF59E0B))),
             SizedBox(width: 8),
             Text(
               'Peringkat',
-              style: TextStyle(fontWeight: FontWeight.w800, color: _dark),
+              style: TextStyle(fontWeight: FontWeight.w800, color: context.fg(_dark)),
             ),
           ],
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: _dark,
+        backgroundColor: context.bg(Colors.white),
+        foregroundColor: context.fg(_dark),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
       body: RefreshIndicator(
-        color: _green,
+        color: context.fg(_green),
         onRefresh: _load,
         child: Center(
           child: ConstrainedBox(
@@ -132,10 +133,10 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
         style: ButtonStyle(
           visualDensity: VisualDensity.compact,
           foregroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? Colors.white : _dark,
+            (s) => s.contains(WidgetState.selected) ? Colors.white : context.fg(_dark),
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? _green : Colors.white,
+            (s) => s.contains(WidgetState.selected) ? _green : context.bg(Colors.white),
           ),
         ),
         segments: [
@@ -296,13 +297,13 @@ class _PodiumSpot extends StatelessWidget {
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 13,
-                  color: isMe ? const Color(0xFF0B5A32) : const Color(0xFF12372A),
+                  color: isMe ? context.fg(Color(0xFF0B5A32)) : context.fg(Color(0xFF12372A)),
                 ),
               ),
             ),
             Text(
               '${entry.totalScore} poin',
-              style: const TextStyle(fontSize: 12, color: Color(0xFF68766D)),
+              style: TextStyle(fontSize: 12, color: context.fg(Color(0xFF68766D))),
             ),
             const SizedBox(height: 6),
             Container(
@@ -350,10 +351,10 @@ class _RankRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: isMe ? const Color(0xFFE8F8EC) : Colors.white,
+        color: isMe ? context.bg(Color(0xFFE8F8EC)) : context.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isMe ? const Color(0xFF16804A) : const Color(0xFFE3ECE5),
+          color: isMe ? const Color(0xFF16804A) : context.line(Color(0xFFE3ECE5)),
           width: isMe ? 1.6 : 1,
         ),
       ),
@@ -363,9 +364,9 @@ class _RankRow extends StatelessWidget {
             width: 38,
             child: Text(
               '#${entry.rank}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w900,
-                color: Color(0xFF68766D),
+                color: context.fg(Color(0xFF68766D)),
               ),
             ),
           ),
@@ -386,10 +387,10 @@ class _RankRow extends StatelessWidget {
                         entry.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 14.5,
-                          color: Color(0xFF12372A),
+                          color: context.fg(Color(0xFF12372A)),
                         ),
                       ),
                     ),
@@ -416,7 +417,7 @@ class _RankRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '${entry.quizzesDone} kuis selesai',
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF68766D)),
+                  style: TextStyle(fontSize: 11.5, color: context.fg(Color(0xFF68766D))),
                 ),
               ],
             ),
@@ -426,13 +427,13 @@ class _RankRow extends StatelessWidget {
             children: [
               Text(
                 '${entry.totalScore}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 17,
-                  color: Color(0xFF16804A),
+                  color: context.fg(Color(0xFF16804A)),
                 ),
               ),
-              const Text('poin', style: TextStyle(fontSize: 10.5, color: Color(0xFF68766D))),
+              Text('poin', style: TextStyle(fontSize: 10.5, color: context.fg(Color(0xFF68766D)))),
             ],
           ),
         ],
@@ -449,19 +450,19 @@ class _RulesNote extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF8E1),
+        color: context.bg(Color(0xFFFFF8E1)),
         borderRadius: BorderRadius.circular(14),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded, size: 18, color: Color(0xFFB7791F)),
+          Icon(Icons.info_outline_rounded, size: 18, color: context.fg(Color(0xFFB7791F))),
           SizedBox(width: 8),
           Expanded(
             child: Text(
               'Poin = skor terbaik dari setiap kuis (maks. 100 per kuis). '
               'Mengulang kuis yang sama tidak menumpuk poin.',
-              style: TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF7A5A12)),
+              style: TextStyle(fontSize: 12, height: 1.4, color: context.fg(Color(0xFF7A5A12))),
             ),
           ),
         ],
@@ -490,13 +491,13 @@ class _InfoBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE3ECE5)),
+        border: Border.all(color: context.line(Color(0xFFE3ECE5))),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 44, color: const Color(0xFF16804A)),
+          Icon(icon, size: 44, color: context.fg(Color(0xFF16804A))),
           const SizedBox(height: 10),
           Text(
             title,
@@ -507,7 +508,7 @@ class _InfoBox extends StatelessWidget {
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54, fontSize: 13.5),
+            style: TextStyle(color: context.fg(Colors.black54), fontSize: 13.5),
           ),
           if (onAction != null) ...[
             const SizedBox(height: 14),
@@ -543,7 +544,7 @@ class _MyRankBar extends StatelessWidget {
     if (!loggedIn) {
       content = Row(
         children: [
-          const Icon(Icons.lock_outline_rounded, color: Color(0xFF16804A)),
+          Icon(Icons.lock_outline_rounded, color: context.fg(Color(0xFF16804A))),
           const SizedBox(width: 10),
           const Expanded(
             child: Text(
@@ -587,25 +588,25 @@ class _MyRankBar extends StatelessWidget {
                 ),
                 Text(
                   'dari ${me!.totalPlayers} pemain • ${me!.quizzesDone} kuis',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFF68766D)),
+                  style: TextStyle(fontSize: 12, color: context.fg(Color(0xFF68766D))),
                 ),
               ],
             ),
           ),
           Text(
             '${me!.totalScore} poin',
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 17,
-              color: Color(0xFF16804A),
+              color: context.fg(Color(0xFF16804A)),
             ),
           ),
         ],
       );
     } else {
-      content = const Row(
+      content = Row(
         children: [
-          Icon(Icons.flag_rounded, color: Color(0xFF16804A)),
+          Icon(Icons.flag_rounded, color: context.fg(Color(0xFF16804A))),
           SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -619,7 +620,7 @@ class _MyRankBar extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08),

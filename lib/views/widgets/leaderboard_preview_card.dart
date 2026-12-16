@@ -8,6 +8,7 @@ import '../../services/auth_service.dart';
 import '../../services/leaderboard_service.dart';
 import '../pages/leaderboard_page.dart';
 import 'motion.dart';
+import '../../theme/bio_theme.dart';
 
 /// Kartu ringkas "Papan Peringkat" (dipasang di tab Progres).
 /// Menampilkan peringkat pengguna dan membuka [LeaderboardPage] saat diketuk.
@@ -96,7 +97,7 @@ class _LeaderboardPreviewCardState extends State<LeaderboardPreviewCard> {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.14),
+                color: context.bg(Colors.white.withValues(alpha: 0.14)),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Icon(

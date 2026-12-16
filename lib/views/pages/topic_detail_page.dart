@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter_markdown/flutter_markdown.dart'; // Import markdown
 import '../../models/biology_topic.dart';
 import '../../models/quiz_data.dart';
@@ -8,17 +10,22 @@ import '../../controllers/progress_controller.dart';
 import '../../controllers/learning_stats_controller.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../../services/api_service.dart';
+import '../../controllers/reading_controller.dart';
+import '../widgets/display_settings.dart';
 import '../widgets/topic_icon.dart';
 import 'login_page.dart';
+import '../../theme/bio_theme.dart';
 
 class TopicDetailPage extends StatefulWidget {
   final BiologyTopic topic;
   final bool isGuest;
+  final bool showQuiz;
 
   const TopicDetailPage({
     super.key,
     required this.topic,
     this.isGuest = false,
+    this.showQuiz = false,
   });
 
   @override
@@ -247,9 +254,74 @@ if (_apiQuestions.isNotEmpty) {
 
   YoutubePlayerController? _youtubeController;
 
+  // ---------------------------------------------------- penanda baca
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _materialKey = GlobalKey();
+  late final ValueNotifier<double> _readProgress = ValueNotifier<double>(
+    ReadingController.get(widget.topic.title)?.progress ?? 0,
+  );
+  Timer? _saveTimer;
+  bool _tracking = false;
+
+  /// Posisi scroll saat ujung bawah materi terlihat (materi habis dibaca).
+  double? _materialEnd() {
+    final box = _materialKey.currentContext?.findRenderObject();
+    if (box == null || !_scroll.hasClients) return null;
+    return RenderAbstractViewport.of(box).getOffsetToReveal(box, 1).offset;
+  }
+
+  void _onScroll() {
+    if (!_tracking) return;
+    final end = _materialEnd();
+    if (end == null) return;
+    final now = end <= 0 ? 1.0 : (_scroll.offset / end).clamp(0.0, 1.0);
+    if (now > _readProgress.value) _readProgress.value = now;
+
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 500), _saveMark);
+  }
+
+  void _saveMark() {
+    ReadingController.save(widget.topic.title, _readProgress.value);
+  }
+
+  /// Saat materi dibuka lagi, lompat ke bagian terakhir yang dibaca.
+  void _resumeReading() {
+    if (!mounted) return;
+    final mark = ReadingController.get(widget.topic.title);
+    final end = _materialEnd();
+    _tracking = true;
+    if (mark == null || !mark.inProgress || end == null || end <= 0) return;
+
+    _scroll.jumpTo(
+      (end * mark.progress).clamp(0.0, _scroll.position.maxScrollExtent),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Melanjutkan dari ${mark.percent}% materi.'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Dari awal',
+          onPressed: () {
+            if (!_scroll.hasClients) return;
+            _scroll.animateTo(
+              0,
+              duration: const Duration(milliseconds: 400),
+              curve: Curves.easeOutCubic,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resumeReading());
     _loadQuestionsFromApi();
     if (widget.topic.videoId != null && widget.topic.videoId!.isNotEmpty) {
       _youtubeController = YoutubePlayerController.fromVideoId(
@@ -283,6 +355,10 @@ if (_apiQuestions.isNotEmpty) {
 
   @override
   void dispose() {
+    _saveTimer?.cancel();
+    if (_tracking) _saveMark();
+    _scroll.dispose();
+    _readProgress.dispose();
     _youtubeController?.close();
     super.dispose();
   }
@@ -290,14 +366,35 @@ if (_apiQuestions.isNotEmpty) {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: lightGreen,
+      backgroundColor: context.bg(lightGreen),
       appBar: AppBar(
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(widget.topic.title),
+        actions: [
+          IconButton(
+            tooltip: 'Tampilan',
+            icon: const Icon(Icons.text_fields_rounded),
+            onPressed: () => showDisplaySettings(context),
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(4),
+          child: ValueListenableBuilder<double>(
+            valueListenable: _readProgress,
+            builder: (_, value, _) => LinearProgressIndicator(
+              value: value,
+              minHeight: 4,
+              color: const Color(0xFFB4F25A),
+              backgroundColor: Colors.white24,
+              semanticsLabel: 'Progres membaca materi',
+            ),
+          ),
+        ),
       ),
       body: SingleChildScrollView(
+        controller: _scroll,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
@@ -313,18 +410,18 @@ if (_apiQuestions.isNotEmpty) {
                   const SizedBox(height: 20),
                   _buildBiologyIllustration(),
                   const SizedBox(height: 24),
-                  _buildMaterial(),
+                  KeyedSubtree(key: _materialKey, child: _buildMaterial()),
                   const SizedBox(height: 24),
                   _buildVideoSection(),
                   const SizedBox(height: 24),
-                  if (_loadingQuestions)
+                  if (widget.showQuiz && _loadingQuestions)
                     const Center(
                       child: Padding(
                         padding: EdgeInsets.all(24),
                         child: CircularProgressIndicator(),
                       ),
                     )
-                  else if (questions.isNotEmpty)
+                  else if (widget.showQuiz && questions.isNotEmpty)
                     _buildQuiz(),
                 ],
               ),
@@ -368,10 +465,10 @@ if (_apiQuestions.isNotEmpty) {
             width: compact ? 72 : 104,
             height: compact ? 72 : 104,
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.13),
+              color: context.bg(Colors.white.withValues(alpha: 0.13)),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.22),
+                color: context.line(Colors.white.withValues(alpha: 0.22)),
               ),
             ),
             child: Icon(
@@ -593,9 +690,9 @@ if (_apiQuestions.isNotEmpty) {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE4EFE7)),
+        border: Border.all(color: context.line(Color(0xFFE4EFE7))),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF12372A).withValues(alpha: 0.05),
@@ -613,10 +710,10 @@ if (_apiQuestions.isNotEmpty) {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: lightGreen,
+                  color: context.bg(lightGreen),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(visualIcon, color: primaryColor, size: 24),
+                child: Icon(visualIcon, color: context.fg(primaryColor), size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -625,21 +722,21 @@ if (_apiQuestions.isNotEmpty) {
                   children: [
                     Text(
                       visualTitle,
-                      style: const TextStyle(
-                        color: darkColor,
+                      style: TextStyle(
+                        color: context.fg(darkColor),
                         fontSize: 19,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Text(
+                    Text(
                       'Biology Visual Lab • Ilustrasi Konsep',
-                      style: TextStyle(color: Colors.black54, fontSize: 12),
+                      style: TextStyle(color: context.fg(Colors.black54), fontSize: 12),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.auto_awesome_rounded, color: Color(0xFF65A30D)),
+              Icon(Icons.auto_awesome_rounded, color: context.fg(Color(0xFF65A30D))),
             ],
           ),
           const SizedBox(height: 12),
@@ -647,9 +744,11 @@ if (_apiQuestions.isNotEmpty) {
             width: double.infinity,
             height: 210,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
+                // Kanvas ilustrasi sengaja tetap terang: garis diagramnya
+                // digambar dengan warna untuk latar terang.
                 colors: [Color(0xFFF0FDF4), Color(0xFFE7F7EC)],
               ),
               borderRadius: BorderRadius.circular(18),
@@ -663,16 +762,16 @@ if (_apiQuestions.isNotEmpty) {
           const SizedBox(height: 12),
           Text(
             visualDescription,
-            style: const TextStyle(
-              color: Color(0xFF405247),
+            style: TextStyle(
+              color: context.fg(Color(0xFF405247)),
               fontSize: 14,
               height: 1.5,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Skema ilustratif untuk membantu memahami konsep, bukan gambar mikroskopis berskala.',
-            style: TextStyle(color: Colors.black45, fontSize: 11, height: 1.4),
+            style: TextStyle(color: context.fg(Colors.black45), fontSize: 11, height: 1.4),
           ),
         ],
       ),
@@ -683,10 +782,10 @@ if (_apiQuestions.isNotEmpty) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
+        color: context.bg(Colors.white.withValues(alpha: 0.14)),
         borderRadius: BorderRadius.circular(30),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.18),
+          color: context.line(Colors.white.withValues(alpha: 0.18)),
         ),
       ),
       child: Row(
@@ -712,9 +811,9 @@ if (_apiQuestions.isNotEmpty) {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE4EFE7)),
+        border: Border.all(color: context.line(Color(0xFFE4EFE7))),
         boxShadow: [
           BoxShadow(
             color: darkColor.withValues(alpha: 0.05),
@@ -726,15 +825,15 @@ if (_apiQuestions.isNotEmpty) {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.quiz_rounded, color: primaryColor, size: 27),
+              Icon(Icons.quiz_rounded, color: context.fg(primaryColor), size: 27),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Kuis Pemahaman',
                   style: TextStyle(
-                    color: darkColor,
+                    color: context.fg(darkColor),
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
@@ -746,18 +845,25 @@ if (_apiQuestions.isNotEmpty) {
           if (quizFinished)
             _buildQuizResult()
           else ...[
-            LinearProgressIndicator(
-              value: (currentQuestion + 1) / questions.length,
-              minHeight: 8,
-              borderRadius: BorderRadius.circular(8),
-              backgroundColor: const Color(0xFFE6EEE8),
-              color: primaryColor,
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(
+                end: (currentQuestion + (answered ? 1 : 0)) / questions.length,
+              ),
+              duration: const Duration(milliseconds: 450),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 8,
+                borderRadius: BorderRadius.circular(8),
+                backgroundColor: const Color(0xFFE6EEE8),
+                color: primaryColor,
+              ),
             ),
             const SizedBox(height: 10),
             Text(
               'Soal ${currentQuestion + 1} dari ${questions.length}',
-              style: const TextStyle(
-                color: Colors.black54,
+              style: TextStyle(
+                color: context.fg(Colors.black54),
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -765,8 +871,8 @@ if (_apiQuestions.isNotEmpty) {
             const SizedBox(height: 14),
             Text(
               questions[currentQuestion].question,
-              style: const TextStyle(
-                color: darkColor,
+              style: TextStyle(
+                color: context.fg(darkColor),
                 fontSize: 17,
                 height: 1.5,
                 fontWeight: FontWeight.w700,
@@ -785,8 +891,8 @@ if (_apiQuestions.isNotEmpty) {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: primaryColor,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: const Color(0xFFE5EAE6),
-                  disabledForegroundColor: Colors.black38,
+                  disabledBackgroundColor: context.bg(const Color(0xFFE5EAE6)),
+                  disabledForegroundColor: context.fg(Colors.black38),
                   padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -839,9 +945,9 @@ if (_apiQuestions.isNotEmpty) {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
-            color: backgroundColor,
+            color: context.bg(backgroundColor),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: borderColor, width: 1.5),
+            border: Border.all(color: context.line(borderColor), width: 1.5),
           ),
           child: Row(
             children: [
@@ -851,12 +957,12 @@ if (_apiQuestions.isNotEmpty) {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isSelected ? primaryColor : const Color(0xFFF1F5F2),
+                  color: isSelected ? primaryColor : context.bg(Color(0xFFF1F5F2)),
                 ),
                 child: Text(
                   String.fromCharCode(65 + index),
                   style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black54,
+                    color: isSelected ? Colors.white : context.fg(Colors.black54),
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -866,7 +972,7 @@ if (_apiQuestions.isNotEmpty) {
                 child: Text(
                   question.answers[index],
                   style: TextStyle(
-                    color: textColor,
+                    color: context.fg(textColor),
                     fontSize: 14,
                     height: 1.4,
                     fontWeight:
@@ -875,10 +981,10 @@ if (_apiQuestions.isNotEmpty) {
                 ),
               ),
               if (answered && isCorrect)
-                const Icon(Icons.check_circle_rounded,
-                    color: Color(0xFF16A34A)),
+                Icon(Icons.check_circle_rounded,
+                    color: context.fg(Color(0xFF16A34A))),
               if (answered && isSelected && !isCorrect)
-                const Icon(Icons.cancel_rounded, color: Color(0xFFDC2626)),
+                Icon(Icons.cancel_rounded, color: context.fg(Color(0xFFDC2626))),
             ],
           ),
         ),
@@ -893,19 +999,19 @@ if (_apiQuestions.isNotEmpty) {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFFF7FCF8),
+        color: context.bg(Color(0xFFF7FCF8)),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFD8EADF)),
+        border: Border.all(color: context.line(Color(0xFFD8EADF))),
       ),
       child: Column(
         children: [
-          const Icon(Icons.emoji_events_rounded,
-              color: Color(0xFFF59E0B), size: 54),
+          Icon(Icons.emoji_events_rounded,
+              color: context.fg(Color(0xFFF59E0B)), size: 54),
           const SizedBox(height: 10),
-          const Text(
+          Text(
             'Kuis Selesai!',
             style: TextStyle(
-              color: darkColor,
+              color: context.fg(darkColor),
               fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
@@ -913,8 +1019,8 @@ if (_apiQuestions.isNotEmpty) {
           const SizedBox(height: 6),
           Text(
             'Skor kamu: $score dari ${questions.length} ($percentage%)',
-            style: const TextStyle(
-              color: Color(0xFF405247),
+            style: TextStyle(
+              color: context.fg(Color(0xFF405247)),
               fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
@@ -927,7 +1033,7 @@ if (_apiQuestions.isNotEmpty) {
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Ulangi Kuis'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: primaryColor,
+                foregroundColor: context.fg(primaryColor),
                 side: const BorderSide(color: primaryColor),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
@@ -949,17 +1055,17 @@ if (_apiQuestions.isNotEmpty) {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFE4EFE7)),
+        border: Border.all(color: context.line(Color(0xFFE4EFE7))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Video Pembelajaran',
             style: TextStyle(
-              color: darkColor,
+              color: context.fg(darkColor),
               fontSize: 20,
               fontWeight: FontWeight.bold,
             ),
@@ -1045,9 +1151,9 @@ if (_apiQuestions.isNotEmpty) {
           width: double.infinity,
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.bg(Colors.white),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xFFE4EFE7)),
+            border: Border.all(color: context.line(Color(0xFFE4EFE7))),
             boxShadow: [
               BoxShadow(
                 color: darkColor.withValues(alpha: 0.05),
@@ -1065,24 +1171,24 @@ if (_apiQuestions.isNotEmpty) {
                     width: 50,
                     height: 50,
                     decoration: BoxDecoration(
-                      color: lightGreen,
+                      color: context.bg(lightGreen),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.menu_book_rounded,
-                      color: primaryColor,
+                      color: context.fg(primaryColor),
                       size: 27,
                     ),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Materi Pembelajaran',
                           style: TextStyle(
-                            color: darkColor,
+                            color: context.fg(darkColor),
                             fontSize: 21,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1091,7 +1197,7 @@ if (_apiQuestions.isNotEmpty) {
                         Text(
                           'Jelajahi dan pahami setiap konsep',
                           style: TextStyle(
-                            color: Colors.black54,
+                            color: context.fg(Colors.black54),
                             fontSize: 13,
                           ),
                         ),
@@ -1105,17 +1211,17 @@ if (_apiQuestions.isNotEmpty) {
                 width: double.infinity,
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFAFCFA),
+                  color: context.bg(Color(0xFFFAFCFA)),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: const Color(0xFFE6EEE8),
+                    color: context.line(Color(0xFFE6EEE8)),
                   ),
                 ),
                 child: widget.topic.content.trim().isEmpty
-                    ? const Text(
+                    ? Text(
                         'Materi belum tersedia.',
                         style: TextStyle(
-                          color: Colors.black54,
+                          color: context.fg(Colors.black54),
                           fontSize: 15,
                         ),
                       )
@@ -1123,32 +1229,32 @@ if (_apiQuestions.isNotEmpty) {
                         data: widget.topic.content,
                         selectable: true,
                         styleSheet: MarkdownStyleSheet(
-                          p: const TextStyle(
-                            color: Color(0xFF26352C),
+                          p: TextStyle(
+                            color: context.fg(Color(0xFF26352C)),
                             fontSize: 15,
                             height: 1.8,
                           ),
-                          h1: const TextStyle(
-                            color: Color(0xFF16804A),
+                          h1: TextStyle(
+                            color: context.fg(Color(0xFF16804A)),
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
                           ),
-                          h2: const TextStyle(
-                            color: Color(0xFF16804A),
+                          h2: TextStyle(
+                            color: context.fg(Color(0xFF16804A)),
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
                           ),
-                          h3: const TextStyle(
-                            color: darkColor,
+                          h3: TextStyle(
+                            color: context.fg(darkColor),
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
                           ),
-                          listBullet: const TextStyle(
-                            color: primaryColor,
+                          listBullet: TextStyle(
+                            color: context.fg(primaryColor),
                             fontSize: 15,
                           ),
-                          blockquote: const TextStyle(
-                            color: Colors.black54,
+                          blockquote: TextStyle(
+                            color: context.fg(Colors.black54),
                             fontSize: 14,
                             height: 1.6,
                           ),
@@ -1162,11 +1268,11 @@ if (_apiQuestions.isNotEmpty) {
         const SizedBox(height: 22),
 
         // KARTU INFORMASI INTERAKTIF
-        const Row(
+        Row(
           children: [
             Icon(
               Icons.explore_rounded,
-              color: primaryColor,
+              color: context.fg(primaryColor),
               size: 25,
             ),
             SizedBox(width: 9),
@@ -1174,7 +1280,7 @@ if (_apiQuestions.isNotEmpty) {
               child: Text(
                 'Jelajahi Konsep',
                 style: TextStyle(
-                  color: darkColor,
+                  color: context.fg(darkColor),
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1189,12 +1295,12 @@ if (_apiQuestions.isNotEmpty) {
           (item) => Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Card(
-              color: Colors.white,
+              color: context.bg(Colors.white),
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18),
-                side: const BorderSide(
-                  color: Color(0xFFE4EFE7),
+                side: BorderSide(
+                  color: context.line(Color(0xFFE4EFE7)),
                 ),
               ),
               child: ExpansionTile(
@@ -1215,22 +1321,22 @@ if (_apiQuestions.isNotEmpty) {
                 ),
                 title: Text(
                   item['title']!,
-                  style: const TextStyle(
-                    color: darkColor,
+                  style: TextStyle(
+                    color: context.fg(darkColor),
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
                   ),
                 ),
                 subtitle: Text(item['subtitle']!),
-                iconColor: primaryColor,
-                collapsedIconColor: Colors.black54,
+                iconColor: context.fg(primaryColor),
+                collapsedIconColor: context.fg(Colors.black54),
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
                       item['description']!,
-                      style: const TextStyle(
-                        color: Color(0xFF37443A),
+                      style: TextStyle(
+                        color: context.fg(Color(0xFF37443A)),
                         fontSize: 14,
                         height: 1.7,
                       ),
@@ -1249,15 +1355,15 @@ if (_apiQuestions.isNotEmpty) {
           width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               colors: [
-                Color(0xFFE8F8ED),
-                Color(0xFFF5FCF6),
+                context.bg(Color(0xFFE8F8ED)),
+                context.bg(Color(0xFFF5FCF6)),
               ],
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: const Color(0xFFD2EED9),
+              color: context.line(Color(0xFFD2EED9)),
             ),
           ),
           child: Column(
@@ -1270,27 +1376,27 @@ if (_apiQuestions.isNotEmpty) {
                     style: const TextStyle(fontSize: 27),
                   ),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Fakta Menarik',
                       style: TextStyle(
-                        color: darkColor,
+                        color: context.fg(darkColor),
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
-                  const Icon(
+                  Icon(
                     Icons.lightbulb_rounded,
-                    color: Color(0xFFB7791F),
+                    color: context.fg(Color(0xFFB7791F)),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               Text(
                 topicFact,
-                style: const TextStyle(
-                  color: Color(0xFF37443A),
+                style: TextStyle(
+                  color: context.fg(Color(0xFF37443A)),
                   fontSize: 14,
                   height: 1.7,
                 ),
@@ -1302,11 +1408,11 @@ if (_apiQuestions.isNotEmpty) {
         const SizedBox(height: 22),
 
         // RINGKASAN BUKA-TUTUP
-        const Row(
+        Row(
           children: [
             Icon(
               Icons.checklist_rounded,
-              color: primaryColor,
+              color: context.fg(primaryColor),
               size: 25,
             ),
             SizedBox(width: 9),
@@ -1314,7 +1420,7 @@ if (_apiQuestions.isNotEmpty) {
               child: Text(
                 'Ringkasan Materi',
                 style: TextStyle(
-                  color: darkColor,
+                  color: context.fg(darkColor),
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
                 ),
@@ -1327,10 +1433,10 @@ if (_apiQuestions.isNotEmpty) {
 
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.bg(Colors.white),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: const Color(0xFFE4EFE7),
+              color: context.line(Color(0xFFE4EFE7)),
             ),
           ),
           child: Column(
@@ -1340,19 +1446,19 @@ if (_apiQuestions.isNotEmpty) {
                   initiallyExpanded: i == 0,
                   leading: CircleAvatar(
                     radius: 17,
-                    backgroundColor: lightGreen,
+                    backgroundColor: context.bg(lightGreen),
                     child: Text(
                       '${i + 1}',
-                      style: const TextStyle(
-                        color: primaryColor,
+                      style: TextStyle(
+                        color: context.fg(primaryColor),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                   ),
                   title: Text(
                     summaries[i]['title']!,
-                    style: const TextStyle(
-                      color: darkColor,
+                    style: TextStyle(
+                      color: context.fg(darkColor),
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
@@ -1368,8 +1474,8 @@ if (_apiQuestions.isNotEmpty) {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         summaries[i]['content']!,
-                        style: const TextStyle(
-                          color: Color(0xFF37443A),
+                        style: TextStyle(
+                          color: context.fg(Color(0xFF37443A)),
                           height: 1.7,
                           fontSize: 14,
                         ),

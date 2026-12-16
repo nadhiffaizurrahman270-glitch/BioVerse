@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_projek_1/controllers/achievement_controller.dart';
+import '../../theme/bio_theme.dart';
 
 class AchievementPage extends StatelessWidget {
   const AchievementPage({super.key});
@@ -14,15 +15,15 @@ class AchievementPage extends StatelessWidget {
     final unlockedCount = achievements.where((item) => item.unlocked).length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FBF8),
+      backgroundColor: context.bg(Color(0xFFF8FBF8)),
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Achievements',
-          style: TextStyle(color: darkGreen, fontWeight: FontWeight.bold),
+          style: TextStyle(color: context.fg(darkGreen), fontWeight: FontWeight.bold),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.bg(Colors.white),
         elevation: 0,
-        iconTheme: const IconThemeData(color: darkGreen),
+        iconTheme: IconThemeData(color: context.fg(darkGreen)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -34,7 +35,7 @@ class AchievementPage extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF5ED),
+                color: context.bg(Color(0xFFEAF5ED)),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -55,10 +56,10 @@ class AchievementPage extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Pencapaian Kamu',
                         style: TextStyle(
-                          color: darkGreen,
+                          color: context.fg(darkGreen),
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -66,8 +67,8 @@ class AchievementPage extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         '$unlockedCount dari ${achievements.length} Lencana Terbuka',
-                        style: const TextStyle(
-                          color: Color(0xFF4A5C51),
+                        style: TextStyle(
+                          color: context.fg(Color(0xFF4A5C51)),
                           fontSize: 13,
                         ),
                       ),
@@ -87,7 +88,7 @@ class AchievementPage extends StatelessWidget {
                     MediaQuery.of(context).size.width >= 700 ? 2 : 1,
                 crossAxisSpacing: 16,
                 mainAxisSpacing: 16,
-                childAspectRatio: 2.8,
+                childAspectRatio: 2.8 / context.textGrowth,
               ),
               itemCount: achievements.length,
               itemBuilder: (context, index) {
@@ -96,12 +97,12 @@ class AchievementPage extends StatelessWidget {
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.bg(Colors.white),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: item.unlocked
                           ? green.withValues(alpha: 0.5)
-                          : const Color(0xFFE3ECE5),
+                          : context.line(Color(0xFFE3ECE5)),
                     ),
                   ),
                   child: Row(
@@ -110,7 +111,7 @@ class AchievementPage extends StatelessWidget {
                         item.icon,
                         style: TextStyle(
                           fontSize: 32,
-                          color: item.unlocked ? Colors.black : Colors.grey,
+                          color: item.unlocked ? context.fg(Colors.black) : context.fg(Colors.grey),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -126,7 +127,7 @@ class AchievementPage extends StatelessWidget {
                                   item.title,
                                   style: TextStyle(
                                     color:
-                                        item.unlocked ? darkGreen : Colors.grey,
+                                        context.fg(item.unlocked ? darkGreen : Colors.grey),
                                     fontWeight: FontWeight.bold,
                                     fontSize: 15,
                                   ),
@@ -136,7 +137,7 @@ class AchievementPage extends StatelessWidget {
                                       ? Icons.check_circle_rounded
                                       : Icons.lock_outline_rounded,
                                   size: 16,
-                                  color: item.unlocked ? green : Colors.grey,
+                                  color: context.fg(item.unlocked ? green : Colors.grey),
                                 ),
                               ],
                             ),
@@ -145,8 +146,8 @@ class AchievementPage extends StatelessWidget {
                               item.description,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF68766D),
+                              style: TextStyle(
+                                color: context.fg(Color(0xFF68766D)),
                                 fontSize: 12,
                               ),
                             ),

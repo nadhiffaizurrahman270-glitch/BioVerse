@@ -12,6 +12,7 @@ import 'explore_page.dart';
 import 'home_page.dart';
 import 'login_page.dart';
 import 'progress_page.dart';
+import '../../theme/bio_theme.dart';
 
 /// Kerangka utama setelah login.
 ///
@@ -125,7 +126,7 @@ class _AppShellState extends State<AppShell> {
         if (!didPop) _select(0);
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF1F5F2),
+        backgroundColor: context.bg(Color(0xFFF1F5F2)),
         // Tiap tab (Scaffold di dalamnya) yang menangani keyboard sendiri.
         resizeToAvoidBottomInset: false,
         body: wide
@@ -137,11 +138,11 @@ class _AppShellState extends State<AppShell> {
                       selectedIndex: _index,
                       onDestinationSelected: _select,
                       labelType: NavigationRailLabelType.all,
-                      backgroundColor: Colors.white,
-                      indicatorColor: const Color(0xFFD9F2E1),
-                      selectedIconTheme: const IconThemeData(color: _green),
-                      selectedLabelTextStyle: const TextStyle(
-                        color: _green,
+                      backgroundColor: context.bg(Colors.white),
+                      indicatorColor: context.bg(Color(0xFFD9F2E1)),
+                      selectedIconTheme: IconThemeData(color: context.fg(_green)),
+                      selectedLabelTextStyle: TextStyle(
+                        color: context.fg(_green),
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
                       ),
@@ -168,26 +169,28 @@ class _AppShellState extends State<AppShell> {
             ? null
             : NavigationBarTheme(
                 data: NavigationBarThemeData(
-                  backgroundColor: Colors.white,
-                  indicatorColor: const Color(0xFFD9F2E1),
+                  backgroundColor: context.bg(Colors.white),
+                  indicatorColor: context.bg(Color(0xFFD9F2E1)),
                   height: 66,
                   labelTextStyle: WidgetStateProperty.resolveWith((states) {
                     final selected = states.contains(WidgetState.selected);
                     return TextStyle(
                       fontSize: 11.5,
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? _green : const Color(0xFF68766D),
+                      color: context.fg(selected ? _green : const Color(0xFF68766D)),
                     );
                   }),
                   iconTheme: WidgetStateProperty.resolveWith((states) {
                     return IconThemeData(
                       color: states.contains(WidgetState.selected)
-                          ? _green
-                          : const Color(0xFF68766D),
+                          ? context.fg(_green)
+                          : context.fg(const Color(0xFF68766D)),
                     );
                   }),
                 ),
-                child: NavigationBar(
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.15,
+                  child: NavigationBar(
                   selectedIndex: _index,
                   onDestinationSelected: _select,
                   labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -199,6 +202,7 @@ class _AppShellState extends State<AppShell> {
                         label: d.label,
                       ),
                   ],
+                ),
                 ),
               ),
       ),

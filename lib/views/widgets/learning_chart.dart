@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../controllers/learning_stats_controller.dart';
 import '../../models/learning_stats.dart';
+import '../../theme/bio_theme.dart';
 
 enum _Metric { xp, quiz }
 
@@ -61,9 +62,9 @@ class _LearningChartState extends State<LearningChart> {
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.bg(Colors.white),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFE3ECE5)),
+            border: Border.all(color: context.line(Color(0xFFE3ECE5))),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.04),
@@ -75,18 +76,18 @@ class _LearningChartState extends State<LearningChart> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Statistik Pembelajaran',
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
-                  color: _dark,
+                  color: context.fg(_dark),
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 '7 hari terakhir • $totalXp XP • $totalQuizzes kuis',
-                style: const TextStyle(fontSize: 12.5, color: Color(0xFF68766D)),
+                style: TextStyle(fontSize: 12.5, color: context.fg(Color(0xFF68766D))),
               ),
               const SizedBox(height: 12),
               SegmentedButton<_Metric>(
@@ -96,12 +97,12 @@ class _LearningChartState extends State<LearningChart> {
                   foregroundColor: WidgetStateProperty.resolveWith(
                     (states) => states.contains(WidgetState.selected)
                         ? Colors.white
-                        : _dark,
+                        : context.fg(_dark),
                   ),
                   backgroundColor: WidgetStateProperty.resolveWith(
                     (states) => states.contains(WidgetState.selected)
                         ? _green
-                        : Colors.white,
+                        : context.bg(Colors.white),
                   ),
                 ),
                 segments: const [
@@ -140,7 +141,7 @@ class _LearningChartState extends State<LearningChart> {
                                   fontSize: 10.5,
                                   fontWeight:
                                       isToday ? FontWeight.w800 : FontWeight.w500,
-                                  color: isToday ? _green : Colors.black54,
+                                  color: context.fg(isToday ? _green : Colors.black54),
                                 ),
                               ),
                             );
@@ -154,9 +155,9 @@ class _LearningChartState extends State<LearningChart> {
                           interval: step,
                           getTitlesWidget: (value, meta) => Text(
                             value.toInt().toString(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10,
-                              color: Colors.black45,
+                              color: context.fg(Colors.black45),
                             ),
                           ),
                         ),
@@ -179,10 +180,10 @@ class _LearningChartState extends State<LearningChart> {
               ),
               if (isEmpty) ...[
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Belum ada aktivitas minggu ini. Selesaikan sebuah kuis '
                   'untuk mengisi grafik.',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF68766D)),
+                  style: TextStyle(fontSize: 12, color: context.fg(Color(0xFF68766D))),
                 ),
               ],
             ],
@@ -209,7 +210,7 @@ class _LearningChartState extends State<LearningChart> {
           backDrawRodData: BackgroundBarChartRodData(
             show: true,
             toY: maxY,
-            color: _track,
+            color: context.bg(_track),
           ),
         ),
       ],

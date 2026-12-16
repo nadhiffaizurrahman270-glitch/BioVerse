@@ -5,6 +5,7 @@ import 'package:flutter_projek_1/controllers/learning_stats_controller.dart';
 import 'package:flutter_projek_1/controllers/progress_controller.dart';
 import 'package:flutter_projek_1/models/quiz_progress.dart';
 import '../widgets/leaderboard_preview_card.dart';
+import '../../theme/bio_theme.dart';
 
 class ProgressPage extends StatefulWidget {
   const ProgressPage({super.key, this.embedded = false});
@@ -61,15 +62,15 @@ class _ProgressPageState extends State<ProgressPage> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FBF8),
+      backgroundColor: context.bg(Color(0xFFF8FBF8)),
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,
-        title: const Text(
+        title: Text(
           'Progres Belajar',
-          style: TextStyle(color: darkGreen, fontWeight: FontWeight.w800),
+          style: TextStyle(color: context.fg(darkGreen), fontWeight: FontWeight.w800),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: darkGreen,
+        backgroundColor: context.bg(Colors.white),
+        foregroundColor: context.fg(darkGreen),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
@@ -125,10 +126,10 @@ class _ProgressPageState extends State<ProgressPage> {
                         const SizedBox(height: 14),
 
                         // HEADER RIWAYAT & SEARCH BAR
-                        const Text(
+                        Text(
                           'Riwayat Pembelajaran',
                           style: TextStyle(
-                            color: darkGreen,
+                            color: context.fg(darkGreen),
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
@@ -138,14 +139,14 @@ class _ProgressPageState extends State<ProgressPage> {
                           height: 44,
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: context.bg(Colors.white),
                             borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: const Color(0xFFE3ECE5)),
+                            border: Border.all(color: context.line(Color(0xFFE3ECE5))),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.search_rounded,
-                                  color: Color(0xFF68766D), size: 18),
+                              Icon(Icons.search_rounded,
+                                  color: context.fg(Color(0xFF68766D)), size: 18),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: TextField(
@@ -174,22 +175,22 @@ class _ProgressPageState extends State<ProgressPage> {
                             padding: const EdgeInsets.symmetric(
                                 vertical: 40, horizontal: 16),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: context.bg(Colors.white),
                               borderRadius: BorderRadius.circular(16),
                               border:
-                                  Border.all(color: const Color(0xFFE3ECE5)),
+                                  Border.all(color: context.line(Color(0xFFE3ECE5))),
                             ),
                             child: Column(
                               children: [
-                                const Icon(Icons.history_edu_rounded,
-                                    size: 40, color: Colors.grey),
+                                Icon(Icons.history_edu_rounded,
+                                    size: 40, color: context.fg(Colors.grey)),
                                 const SizedBox(height: 12),
                                 Text(
                                   _searchQuery.isNotEmpty
                                       ? 'Riwayat kuis tidak ditemukan.'
                                       : 'Belum ada materi yang kamu kerjakan.',
-                                  style: const TextStyle(
-                                      color: Colors.black54, fontSize: 14),
+                                  style: TextStyle(
+                                      color: context.fg(Colors.black54), fontSize: 14),
                                 ),
                               ],
                             ),
@@ -232,9 +233,9 @@ class _ProgressPageState extends State<ProgressPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE3ECE5)),
+        border: Border.all(color: context.line(Color(0xFFE3ECE5))),
       ),
       child: Column(
         children: [
@@ -244,8 +245,8 @@ class _ProgressPageState extends State<ProgressPage> {
             fit: BoxFit.scaleDown,
             child: Text(
               value,
-              style: const TextStyle(
-                color: darkGreen,
+              style: TextStyle(
+                color: context.fg(darkGreen),
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
               ),
@@ -257,7 +258,7 @@ class _ProgressPageState extends State<ProgressPage> {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFF68766D), fontSize: 11),
+            style: TextStyle(color: context.fg(Color(0xFF68766D)), fontSize: 11),
           ),
         ],
       ),
@@ -274,9 +275,9 @@ class _ProgressPageState extends State<ProgressPage> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE3ECE5)),
+        border: Border.all(color: context.line(Color(0xFFE3ECE5))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,8 +290,8 @@ class _ProgressPageState extends State<ProgressPage> {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: darkGreen,
+                  style: TextStyle(
+                    color: context.fg(darkGreen),
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                   ),
@@ -301,13 +302,13 @@ class _ProgressPageState extends State<ProgressPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5EC),
+                    color: context.bg(Color(0xFFE8F5EC)),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Selesai',
                     style: TextStyle(
-                      color: green,
+                      color: context.fg(green),
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
                     ),
@@ -318,7 +319,7 @@ class _ProgressPageState extends State<ProgressPage> {
           const SizedBox(height: 6),
           Text(
             scoreText,
-            style: const TextStyle(color: Color(0xFF68766D), fontSize: 12),
+            style: TextStyle(color: context.fg(Color(0xFF68766D)), fontSize: 12),
           ),
           const SizedBox(height: 10),
           ClipRRect(
@@ -326,7 +327,7 @@ class _ProgressPageState extends State<ProgressPage> {
             child: LinearProgressIndicator(
               value: percent,
               minHeight: 6,
-              backgroundColor: const Color(0xFFEEF4F0),
+              backgroundColor: context.bg(Color(0xFFEEF4F0)),
               valueColor: AlwaysStoppedAnimation<Color>(
                 isCompleted ? green : const Color(0xFF22C55E),
               ),

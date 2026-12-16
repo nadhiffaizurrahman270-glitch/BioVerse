@@ -32,6 +32,7 @@ class ProgressMerge {
       'progress': _mergeProgress(_map(local['progress']), _map(server['progress'])),
       'stats': _mergeStats(_map(local['stats']), _map(server['stats'])),
       'bookmarks': _mergeBookmarks(_map(local['bookmarks']), _map(server['bookmarks'])),
+      'path': _mergePath(_map(local['path']), _map(server['path'])),
     };
   }
 
@@ -42,6 +43,7 @@ class ProgressMerge {
         _strings(stats['completedTopics']).isEmpty &&
         _int(stats['totalXp']) == 0 &&
         _map(stats['daily']).isEmpty &&
+        _map(snapshot['path']).isEmpty &&
         _strings(_map(snapshot['bookmarks'])['items']).isEmpty;
   }
 
@@ -168,6 +170,55 @@ class ProgressMerge {
       'updatedAt': lt,
     };
   }
+
+  // --------------------------------------------------------- jalur belajar
+  /// Per topik: materi yang sudah dibaca digabung, skor terbaik tiap tahap
+  /// menang, dan "tuntas" bila salah satu sisi sudah tuntas.
+  static Map<String, dynamic> _mergePath(
+    Map<String, dynamic> local,
+    Map<String, dynamic> server,
+  ) {
+    final result = <String, dynamic>{};
+    for (final title in {...local.keys, ...server.keys}) {
+      final l = _map(local[title]);
+      final s = _map(server[title]);
+
+      final read = <int>{..._ints(l['read']), ..._ints(s['read'])}.toList()..sort();
+
+      final lq = _map(l['quiz']);
+      final sq = _map(s['quiz']);
+      final quiz = <String, dynamic>{};
+      for (final key in {...lq.keys, ...sq.keys}) {
+        final a = _pair(lq[key]);
+        final b = _pair(sq[key]);
+        if (a == null && b == null) continue;
+        if (a == null) {
+          quiz[key] = b;
+        } else if (b == null) {
+          quiz[key] = a;
+        } else {
+          quiz[key] = (a[0] / a[1]) >= (b[0] / b[1]) ? a : b;
+        }
+      }
+
+      result[title] = {
+        'read': read,
+        'quiz': quiz,
+        'done': l['done'] == true || s['done'] == true,
+      };
+    }
+    return result;
+  }
+
+  static List<int>? _pair(dynamic v) {
+    if (v is List && v.length >= 2 && v[0] is num && v[1] is num && (v[1] as num) > 0) {
+      return [(v[0] as num).toInt(), (v[1] as num).toInt()];
+    }
+    return null;
+  }
+
+  static List<int> _ints(dynamic v) =>
+      v is List ? v.whereType<num>().map((n) => n.toInt()).toList() : <int>[];
 
   // --------------------------------------------------------------- util
   static Map<String, dynamic> _map(dynamic v) =>

@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../services/avatar_storage.dart';
 import 'crop_avatar_page.dart';
+import '../../theme/bio_theme.dart';
 
 class ChooseAvatarPage extends StatefulWidget {
   final int initialAvatarIndex;
@@ -109,7 +110,7 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
               ),
             if (_customPhoto != null)
               ListTile(
-                leading: const Icon(Icons.delete_outline, color: Colors.red),
+                leading: Icon(Icons.delete_outline, color: context.fg(Colors.red)),
                 title: const Text('Hapus foto'),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -167,7 +168,7 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
           height: 180,
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.bg(Colors.white),
             shape: BoxShape.circle,
             border: Border.all(
               color: primaryGreen,
@@ -193,12 +194,12 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
           ),
         ),
         const SizedBox(height: 20),
-        const Text(
+        Text(
           'Selected Avatar',
           style: TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.bold,
-            color: darkGreen,
+            color: context.fg(darkGreen),
           ),
         ),
         const SizedBox(height: 8),
@@ -206,18 +207,18 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
           _customPhoto != null
               ? 'Foto kamu'
               : 'Avatar ${selectedAvatarIndex + 1}',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
-            color: Colors.black54,
+            color: context.fg(Colors.black54),
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Choose the character that represents you in BioVerse.',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
-            color: Colors.black54,
+            color: context.fg(Colors.black54),
             height: 1.5,
           ),
         ),
@@ -229,19 +230,19 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Choose Your Character',
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
-            color: darkGreen,
+            color: context.fg(darkGreen),
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Select one of the avatars below.',
           style: TextStyle(
-            color: Colors.black54,
+            color: context.fg(Colors.black54),
             fontSize: 13,
           ),
         ),
@@ -255,7 +256,7 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
             _customPhoto != null ? 'Ganti Foto' : 'Upload Foto Sendiri',
           ),
           style: OutlinedButton.styleFrom(
-            foregroundColor: primaryGreen,
+            foregroundColor: context.fg(primaryGreen),
             side: const BorderSide(color: primaryGreen),
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             shape: RoundedRectangleBorder(
@@ -274,11 +275,11 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
             ),
             itemCount: avatarPaths.length,
             gridDelegate:
-                const SliverGridDelegateWithFixedCrossAxisCount(
+                SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 2,
               mainAxisSpacing: 14,
               crossAxisSpacing: 14,
-              childAspectRatio: 0.95,
+              childAspectRatio: 0.95 / context.textGrowth,
             ),
             itemBuilder: (context, index) {
               final isSelected =
@@ -296,7 +297,7 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
                   duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.bg(Colors.white),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isSelected
@@ -330,16 +331,16 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
                                 fontWeight: isSelected
                                     ? FontWeight.bold
                                     : FontWeight.normal,
-                                color: primaryGreen,
+                                color: context.fg(primaryGreen),
                               ),
                             ),
                           ),
                           if (isSelected) ...[
                             const SizedBox(width: 4),
-                            const Icon(
+                            Icon(
                               Icons.check_circle,
                               size: 15,
-                              color: primaryGreen,
+                              color: context.fg(primaryGreen),
                             ),
                           ],
                         ],
@@ -359,7 +360,7 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
@@ -380,7 +381,7 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
                 Container(
                   width: 1,
                   height: double.infinity,
-                  color: const Color(0xFFE5E7EB),
+                  color: context.bg(Color(0xFFE5E7EB)),
                 ),
                 const SizedBox(width: 28),
                 Expanded(
@@ -406,10 +407,10 @@ class _ChooseAvatarPageState extends State<ChooseAvatarPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundGreen,
+      backgroundColor: context.bg(backgroundGreen),
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: primaryGreen,
+        backgroundColor: context.bg(Colors.white),
+        foregroundColor: context.fg(primaryGreen),
         elevation: 0,
         title: const Text(
           'Choose Your Avatar',

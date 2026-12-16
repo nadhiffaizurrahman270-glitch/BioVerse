@@ -7,7 +7,9 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../controllers/bookmark_controller.dart';
 import '../../controllers/learning_stats_controller.dart';
+import '../../controllers/display_controller.dart';
 import '../../controllers/progress_controller.dart';
+import '../../controllers/reading_controller.dart';
 import '../../controllers/topic_controller.dart';
 import '../../controllers/user_controller.dart';
 import '../../models/biology_topic.dart';
@@ -17,8 +19,9 @@ import '../widgets/motion.dart';
 import '../widgets/cell_background.dart';
 import '../widgets/topic_icon.dart';
 import 'app_shell.dart';
+import 'learning_path_page.dart';
+import '../../theme/bio_theme.dart';
 import 'topic_detail_page.dart';
-
 export '../widgets/bio_avatar.dart' show BioVerseAvatar;
 
 /// Tab "Beranda": sapaan, statistik belajar, dan daftar materi.
@@ -59,7 +62,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 final hPad = compact ? 16.0 : (width < 1000 ? 32.0 : 56.0);
 
                 return RefreshIndicator(
-                  color: DashboardPage.primaryColor,
+                  color: context.fg(DashboardPage.primaryColor),
                   onRefresh: () => context.read<TopicController>().fetchTopics(),
                   child: SingleChildScrollView(
                     controller: _scroll,
@@ -82,6 +85,7 @@ class _DashboardPageState extends State<DashboardPage> {
                               SizedBox(height: compact ? 18 : 28),
                               Reveal(delay: const Duration(milliseconds: 90), child: _Stats(compact: compact)),
                               SizedBox(height: compact ? 22 : 34),
+                              const _ContinueReading(),
                               _TopicSections(width: width - hPad * 2),
                             ],
                           ),
@@ -101,6 +105,104 @@ class _DashboardPageState extends State<DashboardPage> {
 }
 
 // ======================================================================
+// LANJUTKAN MEMBACA
+// ======================================================================
+class _ContinueReading extends StatelessWidget {
+  const _ContinueReading();
+
+  @override
+  Widget build(BuildContext context) {
+    final topics = context.watch<TopicController>().topics;
+
+    return ValueListenableBuilder<int>(
+      valueListenable: ReadingController.changes,
+      builder: (context, _, _) {
+        for (final key in ReadingController.unfinishedTitles()) {
+          final parts = key.split('|');
+          final title = parts.first;
+          final stage = parts.length > 1 ? int.tryParse(parts[1]) : null;
+          final matches = topics.where((t) => t.title == title);
+          if (matches.isEmpty) continue;
+          final topic = matches.first;
+          final mark = ReadingController.get(key)!;
+          final visual = topicVisual(topic);
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 22),
+            child: Material(
+              color: context.bg(Colors.white),
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => stage == null
+                      ? TopicDetailPage(topic: topic, showQuiz: false)
+                      : LearningPathPage(topic: topic),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    children: [
+                      Icon(visual.icon,
+                          color: context.fg(visual.color), size: 34),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              stage == null
+                                  ? 'Lanjutkan membaca • ${mark.percent}%'
+                                  : 'Lanjutkan Materi ${stage + 1} • ${mark.percent}%',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: context.fg(DashboardPage.primaryColor),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              topic.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: context.fg(DashboardPage.darkColor),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(
+                              value: mark.progress,
+                              minHeight: 6,
+                              borderRadius: BorderRadius.circular(6),
+                              color: context.fg(DashboardPage.primaryColor),
+                              backgroundColor:
+                                  context.bg(const Color(0xFFE8F5EC)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(Icons.chevron_right_rounded,
+                          color: context.fg(DashboardPage.primaryColor)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+        return const SizedBox.shrink();
+      },
+    );
+  }
+}
+
+// ======================================================================
 // TOP BAR
 // ======================================================================
 class _TopBar extends StatelessWidget {
@@ -115,22 +217,37 @@ class _TopBar extends StatelessWidget {
       height: 60,
       padding: const EdgeInsets.symmetric(horizontal: 14),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.95),
+        color: context.bg(Colors.white.withValues(alpha: 0.95)),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
           const BioLogo(size: 38),
           const SizedBox(width: 10),
-          const Text(
+          Text(
             'BioVerse',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: DashboardPage.darkColor,
+              color: context.fg(DashboardPage.darkColor),
             ),
           ),
           const Spacer(),
+          // Tombol cepat: bulan = ke mode gelap, matahari = ke mode terang.
+          IconButton(
+            tooltip: context.isDark ? 'Mode terang' : 'Mode gelap',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              context.isDark
+                  ? Icons.light_mode_rounded
+                  : Icons.dark_mode_rounded,
+              color: context.fg(DashboardPage.darkColor),
+            ),
+            onPressed: () => DisplayController.setThemeMode(
+              context.isDark ? ThemeMode.light : ThemeMode.dark,
+            ),
+          ),
+          const SizedBox(width: 4),
           InkWell(
             borderRadius: BorderRadius.circular(30),
             onTap: () => AppShell.goToTab(context, AppShell.tabProfile),
@@ -152,9 +269,9 @@ class _TopBar extends StatelessWidget {
                         user.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: DashboardPage.darkColor,
+                          color: context.fg(DashboardPage.darkColor),
                         ),
                       ),
                     ),
@@ -197,14 +314,14 @@ class _Hero extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.auto_awesome, color: DashboardPage.primaryColor, size: 15),
+              Icon(Icons.auto_awesome, color: context.fg(DashboardPage.primaryColor), size: 15),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   'BIOLOGY LEARNING PLATFORM',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: DashboardPage.primaryColor,
+                    color: context.fg(DashboardPage.primaryColor),
                     fontSize: compact ? 10 : 12,
                     fontWeight: FontWeight.bold,
                   ),
@@ -221,7 +338,7 @@ class _Hero extends StatelessWidget {
           style: TextStyle(
             fontSize: compact ? 26 : 38,
             fontWeight: FontWeight.bold,
-            color: DashboardPage.darkColor,
+            color: context.fg(DashboardPage.darkColor),
           ),
         ),
         const SizedBox(height: 10),
@@ -230,7 +347,7 @@ class _Hero extends StatelessWidget {
           'eksplorasi visual, dan eksperimen yang menarik.',
           style: TextStyle(
             fontSize: compact ? 13 : 16,
-            color: Colors.black87,
+            color: context.fg(Colors.black87),
             height: 1.45,
           ),
         ),
@@ -242,7 +359,10 @@ class _Hero extends StatelessWidget {
             FilledButton.icon(
               onPressed: () => AppShell.goToTab(context, AppShell.tabLearn),
               style: FilledButton.styleFrom(
-                backgroundColor: DashboardPage.darkColor,
+                backgroundColor: context.isDark
+                    ? const Color(0xFF15803D)
+                    : DashboardPage.darkColor,
+                foregroundColor: Colors.white,
                 padding: EdgeInsets.symmetric(
                   horizontal: compact ? 18 : 24,
                   vertical: compact ? 12 : 14,
@@ -255,7 +375,7 @@ class _Hero extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => AppShell.goToTab(context, AppShell.tabAi),
               style: OutlinedButton.styleFrom(
-                foregroundColor: DashboardPage.darkColor,
+                foregroundColor: context.fg(DashboardPage.darkColor),
                 padding: EdgeInsets.symmetric(
                   horizontal: compact ? 18 : 24,
                   vertical: compact ? 12 : 14,
@@ -283,10 +403,10 @@ class _Hero extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Colors.white.withValues(alpha: 0.96), const Color(0xFFE5F6E9)],
+          colors: [context.bg(Colors.white.withValues(alpha: 0.96)), context.bg(Color(0xFFE5F6E9))],
         ),
         borderRadius: BorderRadius.circular(compact ? 24 : 30),
-        border: Border.all(color: const Color(0xFFE5F6E9)),
+        border: Border.all(color: context.line(Color(0xFFE5F6E9))),
       ),
       child: stacked
           ? Column(
@@ -352,7 +472,7 @@ class _HeroAvatarState extends State<_HeroAvatar>
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.9),
+          color: context.bg(Colors.white.withValues(alpha: 0.9)),
           border: Border.all(
             color: DashboardPage.primaryColor.withValues(alpha: 0.25),
             width: 2,
@@ -361,7 +481,7 @@ class _HeroAvatarState extends State<_HeroAvatar>
         child: Icon(
           Icons.circle,
           size: size * 0.35,
-          color: DashboardPage.primaryColor.withValues(alpha: 0.65),
+          color: context.fg(DashboardPage.primaryColor.withValues(alpha: 0.65)),
         ),
       ),
     );
@@ -390,7 +510,7 @@ class _HeroAvatarState extends State<_HeroAvatar>
                 height: glow,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.9),
+                  color: context.bg(Colors.white.withValues(alpha: 0.9)),
                   boxShadow: [
                     BoxShadow(
                       color: DashboardPage.primaryColor
@@ -516,9 +636,9 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(compact ? 12 : 20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(compact ? 16 : 20),
-        border: Border.all(color: const Color(0xFFE1EFE4)),
+        border: Border.all(color: context.line(Color(0xFFE1EFE4))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -539,8 +659,8 @@ class _StatCard extends StatelessWidget {
                 const Spacer(),
                 Text(
                   title,
-                  style: const TextStyle(
-                    color: Color(0xFF64748B),
+                  style: TextStyle(
+                    color: context.fg(Color(0xFF64748B)),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -555,7 +675,7 @@ class _StatCard extends StatelessWidget {
             child: Text(
               value,
               style: TextStyle(
-                color: DashboardPage.darkColor,
+                color: context.fg(DashboardPage.darkColor),
                 fontSize: compact ? 18 : 25,
                 fontWeight: FontWeight.w800,
               ),
@@ -566,7 +686,7 @@ class _StatCard extends StatelessWidget {
             compact ? title : subtitle,
             maxLines: compact ? 1 : 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: const Color(0xFF64748B), fontSize: compact ? 11 : 11.5),
+            style: TextStyle(color: context.fg(Color(0xFF64748B)), fontSize: compact ? 11 : 11.5),
           ),
           if (progress != null) ...[
             SizedBox(height: compact ? 8 : 12),
@@ -575,7 +695,7 @@ class _StatCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: progress!.clamp(0.0, 1.0),
                 minHeight: 6,
-                backgroundColor: const Color(0xFFE8F1E9),
+                backgroundColor: context.bg(Color(0xFFE8F1E9)),
                 valueColor: const AlwaysStoppedAnimation<Color>(DashboardPage.primaryColor),
               ),
             ),
@@ -606,7 +726,7 @@ class _TopicSections extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 22),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.96),
+              color: context.bg(Colors.white.withValues(alpha: 0.96)),
               borderRadius: BorderRadius.circular(22),
             ),
             child: const BioLoader(size: 54, label: 'Memuat materi...'),
@@ -748,27 +868,27 @@ class _MessageBox extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.95),
+        color: context.bg(Colors.white.withValues(alpha: 0.95)),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 38, color: DashboardPage.primaryColor),
+          Icon(icon, size: 38, color: context.fg(DashboardPage.primaryColor)),
           const SizedBox(height: 10),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: DashboardPage.darkColor,
+              color: context.fg(DashboardPage.darkColor),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             message,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54, fontSize: 13.5),
+            style: TextStyle(color: context.fg(Colors.black54), fontSize: 13.5),
           ),
           if (onAction != null) ...[
             const SizedBox(height: 14),
@@ -815,7 +935,7 @@ class _TopicGrid extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columns,
-        mainAxisExtent: compact ? 114 : 216,
+        mainAxisExtent: (compact ? 114 : 216) * context.textGrowth,
         crossAxisSpacing: 14,
         mainAxisSpacing: compact ? 10 : 14,
       ),
@@ -825,7 +945,7 @@ class _TopicGrid extends StatelessWidget {
         compact: compact,
         onTap: () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => TopicDetailPage(topic: topics[index])),
+          MaterialPageRoute(builder: (_) => LearningPathPage(topic: topics[index])),
         ),
       ),
     );
@@ -891,7 +1011,7 @@ class _TopicCardState extends State<_TopicCard> {
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
         tooltip: 'Bagikan materi',
-        icon: const Icon(Icons.share_outlined, color: Colors.grey, size: 19),
+        icon: Icon(Icons.share_outlined, color: context.fg(Colors.grey), size: 19),
         onPressed: _share,
       ),
       IconButton(
@@ -901,7 +1021,7 @@ class _TopicCardState extends State<_TopicCard> {
         tooltip: saved ? 'Hapus bookmark' : 'Simpan materi',
         icon: Icon(
           saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-          color: saved ? DashboardPage.primaryColor : Colors.grey,
+          color: context.fg(saved ? DashboardPage.primaryColor : Colors.grey),
           size: 21,
         ),
         onPressed: () => BookmarkController.toggleBookmark(topic.title),
@@ -931,7 +1051,7 @@ class _TopicCardState extends State<_TopicCard> {
                   color: visual.color.withValues(alpha: 0.13),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(visual.icon, color: visual.color, size: 26),
+                child: Icon(visual.icon, color: context.fg(visual.color), size: 26),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -943,10 +1063,10 @@ class _TopicCardState extends State<_TopicCard> {
                       topic.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: DashboardPage.darkColor,
+                        color: context.fg(DashboardPage.darkColor),
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -954,10 +1074,10 @@ class _TopicCardState extends State<_TopicCard> {
                       topic.description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         height: 1.3,
-                        color: Color(0xFF68766D),
+                        color: context.fg(Color(0xFF68766D)),
                       ),
                     ),
                     const SizedBox(height: 7),
@@ -985,17 +1105,17 @@ class _TopicCardState extends State<_TopicCard> {
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(visual.icon, color: visual.color, size: 38),
+                  Icon(visual.icon, color: context.fg(visual.color), size: 38),
                   const SizedBox(height: 8),
                   Text(
                     topic.title,
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: DashboardPage.darkColor,
+                      color: context.fg(DashboardPage.darkColor),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -1004,10 +1124,10 @@ class _TopicCardState extends State<_TopicCard> {
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       height: 1.35,
-                      color: Color(0xFF68766D),
+                      color: context.fg(Color(0xFF68766D)),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -1051,9 +1171,9 @@ class _TopicCardState extends State<_TopicCard> {
           vertical: compact ? 8 : 18,
         ),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.96),
+          color: context.bg(Colors.white.withValues(alpha: 0.96)),
           borderRadius: BorderRadius.circular(compact ? 16 : 20),
-          border: Border.all(color: const Color(0xFFE3ECE5), width: 1.5),
+          border: Border.all(color: context.line(Color(0xFFE3ECE5)), width: 1.5),
         ),
         child: content,
       ),
@@ -1072,14 +1192,14 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: context.bg(bg), borderRadius: BorderRadius.circular(20)),
       child: Text(
         label,
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w800,
           letterSpacing: 0.4,
-          color: fg,
+          color: context.fg(fg),
         ),
       ),
     );

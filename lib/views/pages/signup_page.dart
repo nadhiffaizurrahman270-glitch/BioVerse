@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/bio_logo.dart';
 import '../widgets/cell_background.dart';
 import '../../services/auth_service.dart';
+import '../../theme/bio_theme.dart';
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -123,7 +124,7 @@ class _SignUpPageState extends State<SignUpPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0FDF4),
+      backgroundColor: context.bg(Color(0xFFF0FDF4)),
 
       body: Stack(
         children: [
@@ -144,7 +145,7 @@ class _SignUpPageState extends State<SignUpPage> {
                 ),
 
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.96),
+                  color: context.bg(Colors.white.withValues(alpha: 0.96)),
                   borderRadius: BorderRadius.circular(20),
 
                   boxShadow: [
@@ -166,23 +167,23 @@ class _SignUpPageState extends State<SignUpPage> {
                     const SizedBox(height: 20),
 
                     // TITLE
-                    const Text(
+                    Text(
                       'Create your BioVerse Account',
                       style: TextStyle(
                         fontSize: 25,
                         fontWeight: FontWeight.w800,
-                        color: darkColor,
+                        color: context.fg(darkColor),
                       ),
                       textAlign: TextAlign.center,
                     ),
 
                     const SizedBox(height: 10),
 
-                    const Text(
+                    Text(
                       'Create an account and start your biology journey.',
                       style: TextStyle(
                         fontSize: 15,
-                        color: Colors.black54,
+                        color: context.fg(Colors.black54),
                         height: 1.5,
                       ),
                       textAlign: TextAlign.center,
@@ -354,10 +355,10 @@ class _SignUpPageState extends State<SignUpPage> {
                           MainAxisAlignment.center,
 
                       children: [
-                        const Text(
+                        Text(
                           'Already have an account?',
                           style: TextStyle(
-                            color: Colors.black54,
+                            color: context.fg(Colors.black54),
                           ),
                         ),
 
@@ -366,10 +367,10 @@ class _SignUpPageState extends State<SignUpPage> {
                             Navigator.pop(context);
                           },
 
-                          child: const Text(
+                          child: Text(
                             'Sign In',
                             style: TextStyle(
-                              color: primaryColor,
+                              color: context.fg(primaryColor),
                               fontWeight: FontWeight.bold,
                             ),
                           ),

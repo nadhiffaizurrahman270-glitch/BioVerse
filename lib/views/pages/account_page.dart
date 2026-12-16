@@ -5,11 +5,13 @@ import '../../controllers/bookmark_controller.dart';
 import '../../controllers/learning_stats_controller.dart';
 import '../../controllers/user_controller.dart';
 import '../widgets/bio_avatar.dart';
+import '../widgets/display_settings.dart';
 import 'about_page.dart';
 import 'achievement_page.dart';
 import 'app_shell.dart';
 import 'bookmark_page.dart';
 import 'user_profile_page.dart';
+import '../../theme/bio_theme.dart';
 
 /// Tab "Profil": ringkasan akun + akses ke Edit Profil, Bookmark,
 /// Pencapaian, Tentang, dan Keluar.
@@ -50,14 +52,14 @@ class AccountPage extends StatelessWidget {
     final user = context.watch<UserController>();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F2),
+      backgroundColor: context.bg(Color(0xFFF1F5F2)),
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text(
+        title: Text(
           'Profil',
-          style: TextStyle(color: _dark, fontWeight: FontWeight.w800),
+          style: TextStyle(color: context.fg(_dark), fontWeight: FontWeight.w800),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: context.bg(Colors.white),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
@@ -164,6 +166,11 @@ class AccountPage extends StatelessWidget {
                     onTap: () => _push(context, const AchievementPage()),
                   ),
                   _MenuTile(
+                    icon: Icons.palette_outlined,
+                    title: 'Tampilan',
+                    onTap: () => showDisplaySettings(context),
+                  ),
+                  _MenuTile(
                     icon: Icons.info_outline_rounded,
                     title: 'Tentang BioVerse',
                     onTap: () => _push(context, const AboutPage()),
@@ -197,9 +204,9 @@ class _MenuCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE3ECE5)),
+        border: Border.all(color: context.line(Color(0xFFE3ECE5))),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
@@ -226,7 +233,7 @@ class _MenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? Colors.red.shade600 : AccountPage._green;
+    final color = context.fg(danger ? Colors.red.shade600 : AccountPage._green);
     return Column(
       children: [
         ListTile(
@@ -236,15 +243,15 @@ class _MenuTile extends StatelessWidget {
             title,
             style: TextStyle(
               fontWeight: FontWeight.w600,
-              color: danger ? Colors.red.shade600 : AccountPage._dark,
+              color: danger ? context.fg(Colors.red.shade600) : context.fg(AccountPage._dark),
             ),
           ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (trailingText != null)
-                Text(trailingText!, style: const TextStyle(color: Colors.black45)),
-              if (!danger) const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+                Text(trailingText!, style: TextStyle(color: context.fg(Colors.black45))),
+              if (!danger) Icon(Icons.chevron_right_rounded, color: context.fg(Colors.black38)),
             ],
           ),
         ),

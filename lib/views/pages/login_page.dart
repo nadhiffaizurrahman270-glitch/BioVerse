@@ -8,6 +8,7 @@ import '../widgets/bio_logo.dart';
 import 'app_shell.dart';
 import 'signup_page.dart';
 import '../../services/auth_service.dart';
+import '../../theme/bio_theme.dart';
 import '../../services/google_button_stub.dart'
     if (dart.library.js_interop) '../../services/google_button_web.dart';
 
@@ -165,10 +166,10 @@ class _LoginPageState extends State<LoginPage> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: const Text(
+          title: Text(
             'Forgot Password?',
             style: TextStyle(
-              color: darkColor,
+              color: context.fg(darkColor),
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -296,7 +297,7 @@ class _LoginPageState extends State<LoginPage> {
     final cardPadding = cardWidth < 380 ? 22.0 : 32.0;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0FDF4),
+      backgroundColor: context.bg(Color(0xFFF0FDF4)),
 
       body: Stack(
         children: [
@@ -310,7 +311,7 @@ class _LoginPageState extends State<LoginPage> {
                 width: cardWidth,
                 padding: EdgeInsets.all(cardPadding),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.96),
+                  color: context.bg(Colors.white.withValues(alpha: 0.96)),
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
@@ -327,23 +328,23 @@ class _LoginPageState extends State<LoginPage> {
                   const BioLogo(size: 76),
 
                   const SizedBox(height: 20),
-                  const Text(
+                  Text(
                     'Welcome to BioVerse',
                     style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
-                      color: darkColor,
+                      color: context.fg(darkColor),
                     ),
                     textAlign: TextAlign.center,
                   ),
 
                   const SizedBox(height: 10),
 
-                  const Text(
+                  Text(
                     'Sign in to start exploring biology interactively.',
                     style: TextStyle(
                       fontSize: 15,
-                      color: Colors.black54,
+                      color: context.fg(Colors.black54),
                       height: 1.5,
                     ),
                     textAlign: TextAlign.center,
@@ -447,10 +448,10 @@ class _LoginPageState extends State<LoginPage> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         visualDensity: VisualDensity.compact,
                       ),
-                      child: const Text(
+                      child: Text(
                         'Forgot Password?',
                         style: TextStyle(
-                          color: primaryColor,
+                          color: context.fg(primaryColor),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -497,7 +498,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
 
                   const SizedBox(height: 18),
-                  const Row(
+                  Row(
                     children: [
                       Expanded(child: Divider()),
                       Padding(
@@ -505,7 +506,7 @@ class _LoginPageState extends State<LoginPage> {
                         child: Text(
                           'OR',
                           style: TextStyle(
-                            color: Colors.black54,
+                            color: context.fg(Colors.black54),
                           ),
                         ),
                       ),
@@ -518,13 +519,13 @@ class _LoginPageState extends State<LoginPage> {
                       width: double.infinity,
                       height: 52,
                       child: _isGoogleLoading
-                          ? const Center(
+                          ? Center(
                               child: SizedBox(
                                 width: 22,
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.5,
-                                  color: primaryColor,
+                                  color: context.fg(primaryColor),
                                 ),
                               ),
                             )
@@ -543,19 +544,19 @@ class _LoginPageState extends State<LoginPage> {
                               ? null
                               : _handleGoogleLogin,
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: darkColor,
-                            side: BorderSide(color: Colors.grey.shade300),
+                            foregroundColor: context.fg(darkColor),
+                            side: BorderSide(color: context.line(Colors.grey.shade300)),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                           child: _isGoogleLoading
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 22,
                                   height: 22,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2.5,
-                                    color: primaryColor,
+                                    color: context.fg(primaryColor),
                                   ),
                                 )
                               : Row(
@@ -582,10 +583,10 @@ class _LoginPageState extends State<LoginPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Flexible(
+                      Flexible(
                         child: Text(
                           "Don't have an account?",
-                          style: TextStyle(color: Colors.black54),
+                          style: TextStyle(color: context.fg(Colors.black54)),
                         ),
                       ),
                       TextButton(
@@ -597,10 +598,10 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           );
                         },
-                        child: const Text(
+                        child: Text(
                           'Sign Up',
                           style: TextStyle(
-                            color: primaryColor,
+                            color: context.fg(primaryColor),
                             fontWeight: FontWeight.bold,
                           ),
                         ),

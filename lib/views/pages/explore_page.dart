@@ -6,7 +6,8 @@ import '../../models/biology_topic.dart';
 import '../widgets/bio_logo.dart';
 import '../widgets/motion.dart';
 import '../widgets/topic_icon.dart';
-import 'topic_detail_page.dart';
+import 'learning_path_page.dart';
+import '../../theme/bio_theme.dart';
 
 /// Daftar semua materi. Dipakai sebagai tab "Materi" (embedded) maupun
 /// halaman biasa (dengan tombol kembali).
@@ -45,15 +46,15 @@ class _ExplorePageState extends State<ExplorePage> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F2),
+      backgroundColor: context.bg(Color(0xFFF1F5F2)),
       appBar: AppBar(
         automaticallyImplyLeading: !widget.embedded,
-        title: const Text(
+        title: Text(
           'Explore Biology',
-          style: TextStyle(fontWeight: FontWeight.w800, color: darkColor),
+          style: TextStyle(fontWeight: FontWeight.w800, color: context.fg(darkColor)),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: darkColor,
+        backgroundColor: context.bg(Colors.white),
+        foregroundColor: context.fg(darkColor),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
@@ -73,15 +74,15 @@ class _ExplorePageState extends State<ExplorePage> {
                     hintText: 'Cari materi biologi...',
                     prefixIcon: const Icon(Icons.search_rounded),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: context.bg(Colors.white),
                     contentPadding: const EdgeInsets.symmetric(vertical: 0),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFE3ECE5)),
+                      borderSide: BorderSide(color: context.line(Color(0xFFE3ECE5))),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFE3ECE5)),
+                      borderSide: BorderSide(color: context.line(Color(0xFFE3ECE5))),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -110,7 +111,7 @@ class _ExplorePageState extends State<ExplorePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 52, color: primaryColor),
+              Icon(Icons.cloud_off_rounded, size: 52, color: context.fg(primaryColor)),
               const SizedBox(height: 12),
               const Text(
                 'Materi belum bisa dimuat',
@@ -120,7 +121,7 @@ class _ExplorePageState extends State<ExplorePage> {
               Text(
                 controller.errorMessage!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.black54),
+                style: TextStyle(color: context.fg(Colors.black54)),
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
@@ -140,20 +141,20 @@ class _ExplorePageState extends State<ExplorePage> {
           _query.isEmpty
               ? 'Belum ada materi di database.'
               : 'Tidak ada materi yang cocok dengan "$_query".',
-          style: const TextStyle(color: Colors.black54),
+          style: TextStyle(color: context.fg(Colors.black54)),
         ),
       );
     }
 
     return RefreshIndicator(
-      color: primaryColor,
+      color: context.fg(primaryColor),
       onRefresh: controller.fetchTopics,
       child: GridView.builder(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         itemCount: topics.length,
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: 420,
-          mainAxisExtent: 98,
+          mainAxisExtent: 98 * context.textGrowth,
           crossAxisSpacing: 14,
           mainAxisSpacing: 14,
         ),
@@ -168,18 +169,18 @@ class _ExplorePageState extends State<ExplorePage> {
             pressScale: 0.975,
             hoverLift: 2,
             child: Card(
-            color: Colors.white,
+            color: context.bg(Colors.white),
             elevation: 0,
             margin: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: Color(0xFFE3ECE5)),
+              side: BorderSide(color: context.line(Color(0xFFE3ECE5))),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => TopicDetailPage(topic: topic)),
+                MaterialPageRoute(builder: (_) => LearningPathPage(topic: topic)),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -192,7 +193,7 @@ class _ExplorePageState extends State<ExplorePage> {
                         color: visual.color.withValues(alpha: 0.13),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Icon(visual.icon, size: 26, color: visual.color),
+                      child: Icon(visual.icon, size: 26, color: context.fg(visual.color)),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -204,10 +205,10 @@ class _ExplorePageState extends State<ExplorePage> {
                             topic.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15.5,
                               fontWeight: FontWeight.bold,
-                              color: darkColor,
+                              color: context.fg(darkColor),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -215,12 +216,12 @@ class _ExplorePageState extends State<ExplorePage> {
                             topic.description,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: Colors.black54),
+                            style: TextStyle(fontSize: 12, color: context.fg(Colors.black54)),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+                    Icon(Icons.chevron_right_rounded, color: context.fg(Colors.black38)),
                   ],
                 ),
               ),

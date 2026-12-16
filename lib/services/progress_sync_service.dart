@@ -8,20 +8,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart';
 import '../controllers/bookmark_controller.dart';
 import '../controllers/learning_stats_controller.dart';
+import '../controllers/path_progress_controller.dart';
 import '../controllers/progress_controller.dart';
+import '../controllers/reading_controller.dart';
 import '../models/quiz_progress.dart';
 import 'auth_service.dart';
 import 'progress_merge.dart';
 
 /// Menyinkronkan progres belajar (kuis, XP, streak, aktivitas harian, bookmark)
 /// ke akun di server (`GET/PUT /api/v1/progress`).
-///
-/// Alur: ambil dari server -> gabungkan dengan data di perangkat -> simpan
-/// hasilnya di perangkat DAN server. Berjalan otomatis saat aplikasi dibuka
-/// (sudah login) dan beberapa detik setelah ada perubahan.
-///
-/// Tidak mengubah controller yang sudah ada: data dibaca/ditulis lewat kunci
-/// SharedPreferences yang sama, lalu UI dikabari lewat notifier `changes`.
+
 class ProgressSyncService {
   ProgressSyncService._();
 
@@ -55,6 +51,7 @@ class ProgressSyncService {
     _started = true;
     ProgressController.changes.addListener(_onProgressChanged);
     LearningStatsController.changes.addListener(_onProgressChanged);
+    PathProgressController.changes.addListener(_onProgressChanged);
     BookmarkController.bookmarkedTopicTitles.addListener(_onBookmarksChanged);
     Future.delayed(const Duration(milliseconds: 600), () {
       if (_started) syncNow();
@@ -67,6 +64,7 @@ class ProgressSyncService {
     _timer?.cancel();
     ProgressController.changes.removeListener(_onProgressChanged);
     LearningStatsController.changes.removeListener(_onProgressChanged);
+    PathProgressController.changes.removeListener(_onProgressChanged);
     BookmarkController.bookmarkedTopicTitles.removeListener(_onBookmarksChanged);
   }
 
@@ -92,7 +90,9 @@ class ProgressSyncService {
       ]) {
         await prefs.remove(k);
       }
+      await PathProgressController.clear();
       ProgressController.getAllProgress().clear();
+      await ReadingController.clear();
       await LearningStatsController.init();
       BookmarkController.bookmarkedTopicTitles.value = [];
       ProgressController.changes.value++;
@@ -249,6 +249,7 @@ class ProgressSyncService {
         'items': List<String>.of(BookmarkController.bookmarkedTopicTitles.value),
         'updatedAt': prefs.getInt(_kBookmarksTs) ?? 0,
       },
+      'path' : PathProgressController.exportJson(),
     };
   }
 
@@ -299,9 +300,13 @@ class ProgressSyncService {
       await prefs.setInt(_kBookmarksTs, _int(bookmarks['updatedAt']));
       BookmarkController.bookmarkedTopicTitles.value = items;
 
+      //Jalur Belajar
+      await PathProgressController.importJson(_asMap(merged['path']));
+
       // kabari UI
       ProgressController.changes.value++;
       LearningStatsController.changes.value++;
+      PathProgressController.changes.value++;
     } finally {
       _applying = false;
     }

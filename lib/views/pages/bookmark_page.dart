@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_projek_1/controllers/topic_controller.dart';
 import 'package:flutter_projek_1/controllers/bookmark_controller.dart';
-import 'package:flutter_projek_1/views/pages/topic_detail_page.dart';
+import '../../theme/bio_theme.dart';
+import 'package:flutter_projek_1/views/pages/learning_path_page.dart';
 
 class BookmarkPage extends StatefulWidget {
   const BookmarkPage({super.key});
@@ -30,14 +31,14 @@ class _BookmarkPageState extends State<BookmarkPage> {
     final allTopics = Provider.of<TopicController>(context).topics;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FBF8),
+      backgroundColor: context.bg(Color(0xFFF8FBF8)),
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Bookmark',
-          style: TextStyle(color: darkGreen, fontWeight: FontWeight.w800),
+          style: TextStyle(color: context.fg(darkGreen), fontWeight: FontWeight.w800),
         ),
-        backgroundColor: Colors.white,
-        foregroundColor: darkGreen,
+        backgroundColor: context.bg(Colors.white),
+        foregroundColor: context.fg(darkGreen),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
       ),
@@ -72,13 +73,13 @@ class _BookmarkPageState extends State<BookmarkPage> {
                         alignment: WrapAlignment.spaceBetween,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Column(
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 'Saved Topics',
                                 style: TextStyle(
-                                  color: darkGreen,
+                                  color: context.fg(darkGreen),
                                   fontSize: 24,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -87,7 +88,7 @@ class _BookmarkPageState extends State<BookmarkPage> {
                               Text(
                                 'Materi yang kamu simpan untuk dipelajari nanti.',
                                 style: TextStyle(
-                                  color: Color(0xFF68766D),
+                                  color: context.fg(Color(0xFF68766D)),
                                   fontSize: 13,
                                 ),
                               ),
@@ -99,16 +100,16 @@ class _BookmarkPageState extends State<BookmarkPage> {
                             height: 42,
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: context.bg(Colors.white),
                               borderRadius: BorderRadius.circular(21),
-                              border: Border.all(color: const Color(0xFFE3ECE5)),
+                              border: Border.all(color: context.line(Color(0xFFE3ECE5))),
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.search_rounded,
-                                  color: Color(0xFF68766D),
+                                  color: context.fg(Color(0xFF68766D)),
                                   size: 18,
                                 ),
                                 const SizedBox(width: 8),
@@ -119,9 +120,9 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                     onChanged: (val) {
                                       setState(() => _searchQuery = val);
                                     },
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
-                                      color: darkGreen,
+                                      color: context.fg(darkGreen),
                                     ),
                                     decoration: const InputDecoration(
                                       hintText: 'Cari materi simpanan...',
@@ -159,8 +160,8 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                   _searchQuery.isNotEmpty
                                       ? 'Materi tidak ditemukan'
                                       : 'Belum ada materi yang disimpan',
-                                  style: const TextStyle(
-                                    color: darkGreen,
+                                  style: TextStyle(
+                                    color: context.fg(darkGreen),
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                   ),
@@ -170,8 +171,8 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                   _searchQuery.isNotEmpty
                                       ? 'Coba gunakan kata kunci pencarian yang lain.'
                                       : 'Simpan materi dari Dashboard untuk mempermudah akses belajar.',
-                                  style: const TextStyle(
-                                    color: Colors.black45,
+                                  style: TextStyle(
+                                    color: context.fg(Colors.black45),
                                     fontSize: 13,
                                   ),
                                 ),
@@ -191,9 +192,9 @@ class _BookmarkPageState extends State<BookmarkPage> {
                               margin: const EdgeInsets.only(bottom: 14),
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: context.bg(Colors.white),
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0xFFE3ECE5)),
+                                border: Border.all(color: context.line(Color(0xFFE3ECE5))),
                               ),
                               child: Row(
                                 children: [
@@ -203,7 +204,7 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                         Navigator.push(
                                           context,
                                           MaterialPageRoute(
-                                            builder: (_) => TopicDetailPage(
+                                            builder: (_) => LearningPathPage(
                                               topic: topic,
                                             ),
                                           ),
@@ -222,14 +223,14 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                                   vertical: 3,
                                                 ),
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFFE8F5EC),
+                                                  color: context.bg(Color(0xFFE8F5EC)),
                                                   borderRadius:
                                                       BorderRadius.circular(12),
                                                 ),
                                                 child: Text(
                                                   topic.category.toUpperCase(),
-                                                  style: const TextStyle(
-                                                    color: green,
+                                                  style: TextStyle(
+                                                    color: context.fg(green),
                                                     fontSize: 9.5,
                                                     fontWeight: FontWeight.bold,
                                                   ),
@@ -250,8 +251,8 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                                 ),
                                                 child: Text(
                                                   topic.level,
-                                                  style: const TextStyle(
-                                                    color: Color(0xFF1E88E5),
+                                                  style: TextStyle(
+                                                    color: context.fg(Color(0xFF1E88E5)),
                                                     fontSize: 9.5,
                                                     fontWeight: FontWeight.bold,
                                                   ),
@@ -262,8 +263,8 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                           const SizedBox(height: 8),
                                           Text(
                                             topic.title,
-                                            style: const TextStyle(
-                                              color: darkGreen,
+                                            style: TextStyle(
+                                              color: context.fg(darkGreen),
                                               fontSize: 16,
                                               fontWeight: FontWeight.bold,
                                             ),
@@ -273,8 +274,8 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                             topic.description,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              color: Color(0xFF68766D),
+                                            style: TextStyle(
+                                              color: context.fg(Color(0xFF68766D)),
                                               fontSize: 12,
                                             ),
                                           ),
@@ -283,9 +284,9 @@ class _BookmarkPageState extends State<BookmarkPage> {
                                     ),
                                   ),
                                   IconButton(
-                                    icon: const Icon(
+                                    icon: Icon(
                                       Icons.bookmark_rounded,
-                                      color: green,
+                                      color: context.fg(green),
                                     ),
                                     onPressed: () {
                                       BookmarkController.removeBookmark(

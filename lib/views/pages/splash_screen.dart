@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../widgets/bio_logo.dart';
+import '../../theme/bio_theme.dart';
 
 /// Layar penyambutan beranimasi sebelum landing page / aplikasi tampil.
 /// Ketuk layar untuk melewati.
@@ -91,7 +92,7 @@ class _SplashScreenState extends State<SplashScreen>
     final logoSize = (width * 0.38).clamp(120.0, 200.0);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1FAF3),
+      backgroundColor: context.bg(const Color(0xFFF1FAF3)),
       body: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _goNext,
@@ -146,13 +147,13 @@ class _SplashScreenState extends State<SplashScreen>
                           begin: const Offset(0, 0.4),
                           end: Offset.zero,
                         ).animate(_title),
-                        child: const Text(
+                        child: Text(
                           'BioVerse',
                           style: TextStyle(
                             fontSize: 38,
                             fontWeight: FontWeight.w900,
                             letterSpacing: -0.5,
-                            color: _dark,
+                            color: context.fg(_dark),
                           ),
                         ),
                       ),
@@ -165,11 +166,11 @@ class _SplashScreenState extends State<SplashScreen>
                           begin: const Offset(0, 0.6),
                           end: Offset.zero,
                         ).animate(_tagline),
-                        child: const Text(
+                        child: Text(
                           'Explore life. Understand science.',
                           style: TextStyle(
                             fontSize: 14,
-                            color: Color(0xFF4B6355),
+                            color: context.fg(const Color(0xFF4B6355)),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
@@ -188,7 +189,7 @@ class _SplashScreenState extends State<SplashScreen>
                             borderRadius: BorderRadius.circular(4),
                             child: LinearProgressIndicator(
                               value: _bar.value,
-                              backgroundColor: const Color(0xFFD9F2E1),
+                              backgroundColor: context.bg(const Color(0xFFD9F2E1)),
                               valueColor: const AlwaysStoppedAnimation<Color>(_green),
                             ),
                           ),

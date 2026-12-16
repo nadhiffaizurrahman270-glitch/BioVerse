@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../widgets/bio_logo.dart';
+import '../../theme/bio_theme.dart';
 
 
 class AboutPage extends StatefulWidget {
@@ -84,16 +85,16 @@ class _AboutPageState extends State<AboutPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundColor,
+      backgroundColor: context.bg(backgroundColor),
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: context.bg(Colors.white),
         elevation: 0,
 
         leading: IconButton(
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back,
-            color: darkColor,
+            color: context.fg(darkColor),
           ),
 
           onPressed: () {
@@ -101,10 +102,10 @@ class _AboutPageState extends State<AboutPage> {
           },
         ),
 
-        title: const Text(
+        title: Text(
           'About BioVerse',
           style: TextStyle(
-            color: darkColor,
+            color: context.fg(darkColor),
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -125,7 +126,7 @@ class _AboutPageState extends State<AboutPage> {
             padding: const EdgeInsets.all(45),
 
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.bg(Colors.white),
 
               borderRadius: BorderRadius.circular(24),
 
@@ -148,7 +149,7 @@ class _AboutPageState extends State<AboutPage> {
 
                 const SizedBox(height: 25),
 
-                const Text(
+                Text(
                   'Learn Biology.\nExplore Life.',
                   textAlign: TextAlign.center,
 
@@ -156,13 +157,13 @@ class _AboutPageState extends State<AboutPage> {
                     fontSize: 42,
                     height: 1.1,
                     fontWeight: FontWeight.w800,
-                    color: darkColor,
+                    color: context.fg(darkColor),
                   ),
                 ),
 
                 const SizedBox(height: 20),
 
-                const Text(
+                Text(
                   'BioVerse merupakan platform pembelajaran biologi interaktif '
                   'yang dirancang untuk mempermudah pemahaman konsep-konsep biologi '
                   'melalui eksplorasi visual dan '
@@ -173,7 +174,7 @@ class _AboutPageState extends State<AboutPage> {
                   style: TextStyle(
                     fontSize: 17,
                     height: 1.6,
-                    color: Colors.black54,
+                    color: context.fg(Colors.black54),
                   ),
                 ),
               ],
@@ -186,18 +187,18 @@ class _AboutPageState extends State<AboutPage> {
           // WHAT IS BIOVERSE
           // ==========================================
 
-          const Text(
+          Text(
             'What is BioVerse?',
             style: TextStyle(
               fontSize: 30,
               fontWeight: FontWeight.w800,
-              color: darkColor,
+              color: context.fg(darkColor),
             ),
           ),
 
           const SizedBox(height: 15),
 
-          const Text(
+          Text(
             'BioVerse dirancang untuk melakukan pendekatan biologi melalui sebuah '
             'kombinasi konten visual dan interaktif '
             'experimen, dan pembelajaran terstruktur.',
@@ -205,7 +206,7 @@ class _AboutPageState extends State<AboutPage> {
             style: TextStyle(
               fontSize: 16,
               height: 1.6,
-              color: Colors.black54,
+              color: context.fg(Colors.black54),
             ),
           ),
 
@@ -235,9 +236,10 @@ class _AboutPageState extends State<AboutPage> {
                   mainAxisSpacing: 20,
 
                   // Tinggi tetap agar kartu tidak overflow di layar sempit.
-                  mainAxisExtent: constraints.maxWidth > 900
-                      ? 220
-                      : (constraints.maxWidth < 500 ? 215 : 170),
+                  mainAxisExtent: (constraints.maxWidth > 900
+                          ? 220
+                          : (constraints.maxWidth < 500 ? 215 : 170)) *
+                      context.textGrowth,
                 ),
 
                 itemCount: 3,
@@ -283,12 +285,12 @@ class _AboutPageState extends State<AboutPage> {
           // EXPLORE
           // ==========================================
 
-          const Text(
+          Text(
             'Explore Biology',
             style: TextStyle(
               fontSize: 30,
               fontWeight: FontWeight.w800,
-              color: darkColor,
+              color: context.fg(darkColor),
             ),
           ),
 
@@ -334,13 +336,13 @@ class _AboutPageState extends State<AboutPage> {
 
           const SizedBox(height: 10),
 
-          const Text(
+          Text(
             'Meet The Team',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 28,
               fontWeight: FontWeight.w800,
-              color: darkColor,
+              color: context.fg(darkColor),
             ),
           ),
           const SizedBox(height: 10),
@@ -349,7 +351,7 @@ class _AboutPageState extends State<AboutPage> {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 15,
-              color: Colors.black.withValues(alpha: 0.55),
+              color: context.fg(Colors.black.withValues(alpha: 0.55)),
             ),
           ),
           const SizedBox(height: 35),
@@ -370,7 +372,7 @@ class _AboutPageState extends State<AboutPage> {
                       crossAxisCount: crossAxisCount,
                       crossAxisSpacing: 24,
                       mainAxisSpacing: 24,
-                      mainAxisExtent: 400,
+                      mainAxisExtent: 400 * context.textGrowth,
                     ),
                     itemCount: teamMembers.length,
                     itemBuilder: (context, index) {
@@ -433,11 +435,11 @@ class _AboutPageState extends State<AboutPage> {
 
           const SizedBox(height: 50),
 
-          const Center(
+          Center(
             child: Text(
               'BioVerse • Platform Pembelajaran Biologi Interaktif',
               style: TextStyle(
-                color: Colors.black45,
+                color: context.fg(Colors.black45),
                 fontSize: 13,
               ),
             ),
@@ -474,7 +476,7 @@ class _TopicCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -486,7 +488,7 @@ class _TopicCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, color: primaryColor, size: 32),
+          Icon(icon, color: context.fg(primaryColor), size: 32),
           const SizedBox(width: 18),
           Expanded(
             child: Column(
@@ -494,19 +496,19 @@ class _TopicCard extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
-                    color: darkColor,
+                    color: context.fg(darkColor),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   description,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     height: 1.5,
-                    color: Colors.black54,
+                    color: context.fg(Colors.black54),
                   ),
                 ),
               ],
@@ -537,7 +539,7 @@ class _FeatureCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -550,23 +552,23 @@ class _FeatureCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: primaryColor, size: 32),
+          Icon(icon, color: context.fg(primaryColor), size: 32),
           const SizedBox(height: 16),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: darkColor,
+              color: context.fg(darkColor),
             ),
           ),
           const SizedBox(height: 8),
           Text(
             description,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               height: 1.5,
-              color: Colors.black54,
+              color: context.fg(Colors.black54),
             ),
           ),
         ],
@@ -602,7 +604,7 @@ class _TeamMemberCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: primaryColor.withValues(alpha: 0.08),
@@ -635,8 +637,8 @@ class _TeamMemberCard extends StatelessWidget {
                 ? Center(
                     child: Text(
                       initial,
-                      style: const TextStyle(
-                        color: primaryColor,
+                      style: TextStyle(
+                        color: context.fg(primaryColor),
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
                       ),
@@ -653,20 +655,20 @@ class _TeamMemberCard extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: darkColor,
+              color: context.fg(darkColor),
             ),
           ),
           const SizedBox(height: 6),
           Text(
             role,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: primaryColor,
+              color: context.fg(primaryColor),
             ),
           ),
 
@@ -676,10 +678,10 @@ class _TeamMemberCard extends StatelessWidget {
           Text(
             university,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Colors.black45,
+              color: context.fg(Colors.black45),
             ),
           ),
           const SizedBox(height: 8),
@@ -689,10 +691,10 @@ class _TeamMemberCard extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
-                color: Colors.black87,
+                color: context.fg(Colors.black87),
               ),
             ),
           ),
@@ -704,7 +706,7 @@ class _TeamMemberCard extends StatelessWidget {
               icon: const Icon(Icons.code, size: 18),
               label: const Text('GitHub'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: primaryColor,
+                foregroundColor: context.fg(primaryColor),
                 side: BorderSide(color: primaryColor.withValues(alpha: 0.3)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(

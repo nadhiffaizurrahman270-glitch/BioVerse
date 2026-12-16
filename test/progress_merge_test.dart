@@ -142,5 +142,38 @@ void main() {
         ProgressMerge.canonical({'a': {'x': 3, 'y': 2}, 'b': 1}),
       );
     });
+
+    test('jalur belajar: baca digabung, skor terbaik menang, tuntas bila salah satu', () {
+      final local = snap();
+      local['path'] = {
+        'DNA': {'read': [0], 'quiz': {'0': [1, 3]}, 'done': false},
+      };
+      final server = snap();
+      server['path'] = {
+        'DNA': {
+          'read': [0, 1],
+          'quiz': {'0': [3, 3], '1': [2, 4]},
+          'done': true,
+        },
+        'Sel': {'read': [0], 'quiz': {}, 'done': false},
+      };
+
+      final merged = ProgressMerge.merge(local, server);
+      final path = merged['path'] as Map;
+      final dna = path['DNA'] as Map;
+      expect(dna['read'], [0, 1]);
+      expect((dna['quiz'] as Map)['0'], [3, 3]);
+      expect((dna['quiz'] as Map)['1'], [2, 4]);
+      expect(dna['done'], isTrue);
+      expect(path.containsKey('Sel'), isTrue);
+    });
+
+    test('snapshot dengan jalur belajar tidak dianggap kosong', () {
+      final s = snap();
+      s['path'] = {
+        'DNA': {'read': [0], 'quiz': {}, 'done': false},
+      };
+      expect(ProgressMerge.isEmpty(s), isFalse);
+    });
   });
 }
