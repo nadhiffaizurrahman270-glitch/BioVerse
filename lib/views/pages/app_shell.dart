@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../controllers/last_page_controller.dart';
 import '../../controllers/topic_controller.dart';
 import '../../controllers/user_controller.dart';
 import '../../screens/ai_tutor_screen.dart';
@@ -41,6 +42,8 @@ class AppShell extends StatefulWidget {
     final users = context.read<UserController>();
     await AuthService.logout();
     await users.clear();
+    // hapus penanda halaman terakhir biar akun berikutnya nggak kebawa
+    await LastPageController.reset();
     navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const HomePage()),
       (_) => false,
@@ -73,12 +76,29 @@ class _AppShellState extends State<AppShell> {
       if (!mounted) return;
       context.read<UserController>().load();
       context.read<TopicController>().ensureLoaded();
+      _resumeLastTopic();
     });
   }
 
   void _select(int index) {
     if (index == _index) return;
     setState(() => _index = index);
+    // simpen tab terakhir, biar abis refresh balik ke tab yang sama
+    LastPageController.setTab(index);
+  }
+
+  // abis refresh, buka lagi materi yang terakhir kebuka (di atas tab-nya)
+  void _resumeLastTopic() {
+    final resume = LastPageController.resumeFor(
+      context.read<TopicController>().topics,
+    );
+    if (resume == null) return;
+    LastPageController.openTopic(
+      context,
+      resume.topic,
+      readMode: resume.readMode,
+      fade: true,
+    );
   }
 
   void _handleExpiredSession() {

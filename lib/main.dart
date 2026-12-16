@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'controllers/bookmark_controller.dart';
 import 'controllers/display_controller.dart';
 import 'controllers/learning_stats_controller.dart';
+import 'controllers/last_page_controller.dart';
 import 'controllers/progress_controller.dart';
 import 'controllers/reading_controller.dart';
 import 'controllers/topic_controller.dart';
@@ -26,6 +27,7 @@ Future<void> main() async {
     BookmarkController.init(),
     DisplayController.init(),
     ReadingController.init(),
+    LastPageController.load(),
   ]);
 
   // Token valid & belum kedaluwarsa -> langsung ke aplikasi, selain itu landing.
@@ -60,10 +62,57 @@ class AppScrollBehavior extends MaterialScrollBehavior {
       const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
 }
 
-class BioVerseApp extends StatelessWidget {
+class BioVerseApp extends StatefulWidget {
   const BioVerseApp({super.key, required this.isLoggedIn});
 
   final bool isLoggedIn;
+
+  @override
+  State<BioVerseApp> createState() => _BioVerseAppState();
+}
+
+class _BioVerseAppState extends State<BioVerseApp>
+    with SingleTickerProviderStateMixin {
+  // durasi & kurva transisi tema. dipakai bareng sama MaterialApp
+  // dan BioDarkness supaya jalannya sinkron
+  static const Duration _themeDuration = Duration(milliseconds: 400);
+  static const Curve _themeCurve = Curves.easeInOutCubic;
+
+  // 0 = terang, 1 = gelap
+  late final AnimationController _darkness = AnimationController(
+    vsync: this,
+    duration: _themeDuration,
+    value: DisplayController.themeMode.value == ThemeMode.dark ? 1 : 0,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    DisplayController.themeMode.addListener(_onThemeChanged);
+  }
+
+  @override
+  void dispose() {
+    DisplayController.themeMode.removeListener(_onThemeChanged);
+    _darkness.dispose();
+    super.dispose();
+  }
+
+  void _onThemeChanged() {
+    final dark = DisplayController.themeMode.value == ThemeMode.dark;
+    _darkness.animateTo(
+      dark ? 1 : 0,
+      duration: _themeDuration,
+      curve: _themeCurve,
+    );
+  }
+
+  // nunggu daftar materi ke-load dulu biar pas restore nggak kosong.
+  // maksimal 6 detik, lewat dari itu ya lanjut aja
+  Future<void> _preloadTopics() => context
+      .read<TopicController>()
+      .ensureLoaded()
+      .timeout(const Duration(seconds: 6), onTimeout: () {});
 
   @override
   Widget build(BuildContext context) {
@@ -83,10 +132,12 @@ class BioVerseApp extends StatelessWidget {
       theme: BioTheme.light(),
       darkTheme: BioTheme.dark(),
       themeMode: DisplayController.themeMode.value,
+      themeAnimationDuration: _themeDuration,
+      themeAnimationCurve: _themeCurve,
       // Ukuran huruf pilihan pengguna berlaku di semua halaman.
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        return MediaQuery(
+        final scaled = MediaQuery(
           data: media.copyWith(
             textScaler: AppTextScaler(
               media.textScaler,
@@ -95,10 +146,22 @@ class BioVerseApp extends StatelessWidget {
           ),
           child: child!,
         );
+        // cuma lapisan ini yang dibangun ulang tiap frame pas tema ganti
+        return AnimatedBuilder(
+          animation: _darkness,
+          child: scaled,
+          builder: (_, inner) => BioDarkness(
+            value: _darkness.value,
+            child: inner!,
+          ),
+        );
       },
       // Splash beranimasi, lalu masuk ke landing / aplikasi.
       home: SplashScreen(
-        next: (_) => isLoggedIn ? const AppShell() : const HomePage(),
+        ready: widget.isLoggedIn ? _preloadTopics : null,
+        next: (_) => widget.isLoggedIn
+            ? AppShell(initialIndex: LastPageController.tab)
+            : const HomePage(),
       ),
     );
   }

@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../controllers/bookmark_controller.dart';
 import '../../controllers/learning_stats_controller.dart';
 import '../../controllers/display_controller.dart';
+import '../../controllers/last_page_controller.dart';
 import '../../controllers/progress_controller.dart';
 import '../../controllers/reading_controller.dart';
 import '../../controllers/topic_controller.dart';
@@ -21,7 +22,6 @@ import '../widgets/topic_icon.dart';
 import 'app_shell.dart';
 import 'learning_path_page.dart';
 import '../../theme/bio_theme.dart';
-import 'topic_detail_page.dart';
 export '../widgets/bio_avatar.dart' show BioVerseAvatar;
 
 /// Tab "Beranda": sapaan, statistik belajar, dan daftar materi.
@@ -134,13 +134,10 @@ class _ContinueReading extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: () => Navigator.push(
+                onTap: () => LastPageController.openTopic(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => stage == null
-                      ? TopicDetailPage(topic: topic, showQuiz: false)
-                      : LearningPathPage(topic: topic),
-                  ),
+                  topic,
+                  readMode: stage == null,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../controllers/last_page_controller.dart';
 import '../../controllers/topic_controller.dart';
 import '../../models/biology_topic.dart';
 import '../widgets/bio_logo.dart';
 import '../widgets/motion.dart';
 import '../widgets/topic_icon.dart';
-import 'learning_path_page.dart';
 import '../../theme/bio_theme.dart';
 
 /// Daftar semua materi. Dipakai sebagai tab "Materi" (embedded) maupun
@@ -178,10 +178,7 @@ class _ExplorePageState extends State<ExplorePage> {
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => LearningPathPage(topic: topic)),
-              ),
+              onTap: () => LastPageController.openTopic(context, topic),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(

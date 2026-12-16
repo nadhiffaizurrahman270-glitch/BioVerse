@@ -204,6 +204,11 @@ class _ParallaxBoxState extends State<ParallaxBox> {
   final GlobalKey _anchor = GlobalKey();
   ScrollPosition? _position;
 
+  // nilai geser yang dipakai saat build. dihitung ulang setelah frame
+  // selesai, soalnya localToGlobal nggak boleh dipanggil pas lagi build
+  double _shift = 0;
+  bool _shiftQueued = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -221,6 +226,18 @@ class _ParallaxBoxState extends State<ParallaxBox> {
     return (viewportCenter - center) * widget.factor;
   }
 
+  // jadwalin hitung ulang geser setelah frame ini selesai di-layout
+  void _queueShift() {
+    if (_shiftQueued) return;
+    _shiftQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _shiftQueued = false;
+      if (!mounted) return;
+      final next = _offset();
+      if (next != _shift) setState(() => _shift = next);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     // SizedBox sebagai jangkar posisi (tidak ikut tergeser oleh Transform).
@@ -231,10 +248,13 @@ class _ParallaxBoxState extends State<ParallaxBox> {
           : AnimatedBuilder(
               animation: _position!,
               child: widget.child,
-              builder: (context, child) => Transform.translate(
-                offset: Offset(0, _offset()),
-                child: child,
-              ),
+              builder: (context, child) {
+                _queueShift();
+                return Transform.translate(
+                  offset: Offset(0, _shift),
+                  child: child,
+                );
+              },
             ),
     );
   }

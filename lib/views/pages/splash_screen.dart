@@ -8,10 +8,14 @@ import '../../theme/bio_theme.dart';
 /// Layar penyambutan beranimasi sebelum landing page / aplikasi tampil.
 /// Ketuk layar untuk melewati.
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key, required this.next});
+  const SplashScreen({super.key, required this.next, this.ready});
 
   /// Halaman tujuan setelah animasi selesai.
   final WidgetBuilder next;
+
+  // opsional: kerjaan yang mesti kelar dulu sebelum pindah (misal load materi).
+  // splash tetap tampil selama nunggu
+  final Future<void> Function()? ready;
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -56,9 +60,12 @@ class _SplashScreenState extends State<SplashScreen>
     _c.forward().whenComplete(_goNext);
   }
 
-  void _goNext() {
+  Future<void> _goNext() async {
     if (_navigated || !mounted) return;
     _navigated = true;
+    // nunggu dulu kalau ada yang mesti disiapin
+    await widget.ready?.call();
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 750),
