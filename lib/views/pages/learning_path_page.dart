@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../controllers/last_page_controller.dart';
 import '../../controllers/path_progress_controller.dart';
 import '../../models/biology_topic.dart';
 import '../../models/learning_path.dart';
@@ -22,10 +23,15 @@ class LearningPathPage extends StatefulWidget {
     super.key,
     required this.topic,
     this.isGuest = false,
+    this.restoreStage,
+    this.restoreQuiz = false,
   });
 
   final BiologyTopic topic;
   final bool isGuest;
+  // dipakai pas restore: tahap & kuis yang terakhir kebuka
+  final int? restoreStage;
+  final bool restoreQuiz;
 
   @override
   State<LearningPathPage> createState() => _LearningPathPageState();
@@ -61,11 +67,29 @@ class _LearningPathPageState extends State<LearningPathPage> {
       _path = LearningPath.build(topic: widget.topic, questions: questions);
       _loading = false;
     });
+    _restoreStep();
+  }
+
+  // abis refresh, buka lagi tahap / kuis yang terakhir kebuka
+  void _restoreStep() {
+    final stage = widget.restoreStage;
+    final path = _path;
+    if (stage == null || path == null || stage >= path.stages.length) return;
+    final quiz = widget.restoreQuiz && path.stages[stage].hasQuiz;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (quiz) {
+        _openQuiz(stage);
+      } else {
+        _openMateri(stage);
+      }
+    });
   }
 
   // ------------------------------------------------------------ navigasi
   Future<void> _openMateri(int stageIndex) async {
     final path = _path!;
+    LastPageController.setStage(stageIndex);
     final finished = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -76,6 +100,7 @@ class _LearningPathPageState extends State<LearningPathPage> {
         ),
       ),
     );
+    LastPageController.setStage(null);
     if (finished != true || !mounted) return;
 
     if (path.stages[stageIndex].hasQuiz) {
@@ -91,6 +116,7 @@ class _LearningPathPageState extends State<LearningPathPage> {
 
   Future<void> _openQuiz(int stageIndex) async {
     final path = _path!;
+    LastPageController.setStage(stageIndex, quiz: true);
     final exit = await Navigator.push<QuizExit>(
       context,
       MaterialPageRoute(
@@ -102,6 +128,7 @@ class _LearningPathPageState extends State<LearningPathPage> {
         ),
       ),
     );
+    LastPageController.setStage(null);
     if (!mounted) return;
     if (exit == QuizExit.nextStage && stageIndex + 1 < path.stages.length) {
       await _openMateri(stageIndex + 1);

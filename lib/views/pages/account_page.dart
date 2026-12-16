@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'leaderboard_page.dart';
 import '../../controllers/bookmark_controller.dart';
 import '../../controllers/learning_stats_controller.dart';
+import '../../controllers/last_page_controller.dart';
 import '../../controllers/user_controller.dart';
 import '../widgets/bio_avatar.dart';
 import '../widgets/display_settings.dart';
@@ -10,7 +11,6 @@ import 'about_page.dart';
 import 'achievement_page.dart';
 import 'app_shell.dart';
 import 'bookmark_page.dart';
-import 'user_profile_page.dart';
 import '../../theme/bio_theme.dart';
 
 /// Tab "Profil": ringkasan akun + akses ke Edit Profil, Bookmark,
@@ -144,7 +144,7 @@ class AccountPage extends StatelessWidget {
                   _MenuTile(
                     icon: Icons.person_outline_rounded,
                     title: 'Edit Profil',
-                    onTap: () => _push(context, const UserProfilePage()),
+                    onTap: () => LastPageController.openProfile(context),
                   ),
                   ValueListenableBuilder<List<String>>(
                     valueListenable: BookmarkController.bookmarkedTopicTitles,

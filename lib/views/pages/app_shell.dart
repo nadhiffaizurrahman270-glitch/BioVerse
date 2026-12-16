@@ -76,7 +76,7 @@ class _AppShellState extends State<AppShell> {
       if (!mounted) return;
       context.read<UserController>().load();
       context.read<TopicController>().ensureLoaded();
-      _resumeLastTopic();
+      _resumeLastPage();
     });
   }
 
@@ -87,18 +87,25 @@ class _AppShellState extends State<AppShell> {
     LastPageController.setTab(index);
   }
 
-  // abis refresh, buka lagi materi yang terakhir kebuka (di atas tab-nya)
-  void _resumeLastTopic() {
+  // abis refresh, buka lagi halaman terakhir (materi / tahap / kuis / edit profil)
+  void _resumeLastPage() {
     final resume = LastPageController.resumeFor(
       context.read<TopicController>().topics,
     );
-    if (resume == null) return;
-    LastPageController.openTopic(
-      context,
-      resume.topic,
-      readMode: resume.readMode,
-      fade: true,
-    );
+    if (resume != null) {
+      LastPageController.openTopic(
+        context,
+        resume.topic,
+        readMode: resume.readMode,
+        fade: true,
+        stage: resume.stage,
+        quiz: resume.quiz,
+      );
+      return;
+    }
+    if (LastPageController.profileOpen) {
+      LastPageController.openProfile(context, fade: true);
+    }
   }
 
   void _handleExpiredSession() {
