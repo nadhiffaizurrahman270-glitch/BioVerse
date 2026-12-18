@@ -1,0 +1,59 @@
+diff --git a/backend/main.py b/backend/main.py
+index d098db9..2a03c92 100644
+--- a/backend/main.py
++++ b/backend/main.py
+@@ -32,6 +32,7 @@ import schemas
+ from database import engine, get_db
+ from db_init import init_db
+ from ranking import compute_ranking, find_user
++import password_reset_api
+ import progress_api
+ 
+ load_dotenv()
+@@ -457,20 +458,6 @@ def google_login(
+     return _token_response(user)
+ 
+ 
+-@app.post("/api/v1/auth/reset-password", tags=["auth"])
+-def reset_password(req: schemas.PasswordResetRequest, request: Request):
+-    """Belum tersedia: backend belum punya layanan pengiriman email (SMTP).
+-
+-    Endpoint ini ada agar aplikasi menampilkan pesan yang jujur, bukan error
+-    404 yang menyesatkan ("Akun tidak ditemukan").
+-    """
+-    _enforce_rate_limit(auth_limiter, request)
+-    raise HTTPException(
+-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
+-        detail="Reset password lewat email belum diaktifkan. Hubungi admin BioVerse.",
+-    )
+-
+-
+ # ==========================================
+ # PROFIL PENGGUNA
+ # ==========================================
+@@ -585,6 +572,7 @@ def get_materi_questions(materi_id: int, db: Session = Depends(get_session)):
+             "question": r.pertanyaan,
+             "answers": r.pilihan,
+             "correct_answer": r.jawaban_benar,
++            "explanation": r.penjelasan,
+         }
+         for r in rows
+     ]
+@@ -685,6 +673,17 @@ def get_my_rank(
+ # ==========================================
+ app.include_router(progress_api.build_router(get_session, get_current_user))
+ 
++# Reset password lewat email (kode 6 digit + SMTP). Menggantikan stub 501 lama.
++app.include_router(
++    password_reset_api.build_router(
++        get_session,
++        _find_user_by_email,
++        get_password_hash,
++        lambda request: _enforce_rate_limit(auth_limiter, request),
++        SECRET_KEY,
++    )
++)
++
+ 
+ # ==========================================
+ # BIOBOT AI TUTOR (Gemini)

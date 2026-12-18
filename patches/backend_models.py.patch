@@ -1,0 +1,10 @@
+diff --git a/backend/models.py b/backend/models.py
+index 840d182..30e0d13 100644
+--- a/backend/models.py
++++ b/backend/models.py
+@@ -78,4 +78,5 @@ class Question(Base):
+     pertanyaan = Column(Text, nullable=False)
+     pilihan = Column(JSONB, nullable=False)
+     jawaban_benar = Column(Integer, nullable=False)
++    penjelasan = Column(Text, nullable=True)  # penjelasan jawaban (opsional)
+     created_at = Column(DateTime, default=utcnow)

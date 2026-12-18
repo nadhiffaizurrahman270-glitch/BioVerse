@@ -1,0 +1,15 @@
+diff --git a/backend/db_init.py b/backend/db_init.py
+index b438908..1791ce5 100644
+--- a/backend/db_init.py
++++ b/backend/db_init.py
+@@ -32,6 +32,10 @@ def _run_postgres_migrations(conn) -> None:
+         "ALTER TABLE user_scores ADD COLUMN IF NOT EXISTS "
+         "kategori_quiz VARCHAR(100)"
+     ))
++    # Penjelasan jawaban pada tabel soal.
++    conn.execute(text(
++        "ALTER TABLE questions ADD COLUMN IF NOT EXISTS penjelasan TEXT"
++    ))
+ 
+     # Tabel `materi` yang dibuat lewat seed_materi.sql versi lama tidak punya
+     # created_at sehingga SELECT dari API gagal ("column does not exist").

@@ -1,0 +1,23 @@
+diff --git a/lib/views/pages/home_page.dart b/lib/views/pages/home_page.dart
+index f77c50b..5349c52 100644
+--- a/lib/views/pages/home_page.dart
++++ b/lib/views/pages/home_page.dart
+@@ -9,6 +9,7 @@ import '../widgets/motion.dart';
+ import '../widgets/topic_filter.dart';
+ import '../widgets/topic_icon.dart';
+ import 'login_page.dart';
++import 'onboarding_page.dart';
+ import 'learning_path_page.dart';
+ 
+ /// Landing page BioVerse (tamu / belum login).
+@@ -47,7 +48,9 @@ class _HomePageState extends State<HomePage> {
+     super.initState();
+     _scroll.addListener(_onScroll);
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+-      if (mounted) context.read<TopicController>().ensureLoaded();
++      if (!mounted) return;
++      context.read<TopicController>().ensureLoaded();
++      OnboardingPage.showIfNeeded(context); // layar pengenalan untuk pengguna baru
+     });
+   }
+ 

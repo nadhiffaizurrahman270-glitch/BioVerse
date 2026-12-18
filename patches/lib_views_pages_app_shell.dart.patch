@@ -1,0 +1,28 @@
+diff --git a/lib/views/pages/app_shell.dart b/lib/views/pages/app_shell.dart
+index eb094cb..8856c8d 100644
+--- a/lib/views/pages/app_shell.dart
++++ b/lib/views/pages/app_shell.dart
+@@ -6,6 +6,7 @@ import '../../controllers/user_controller.dart';
+ import '../../screens/ai_tutor_screen.dart';
+ import '../../services/auth_service.dart';
+ import '../../services/progress_sync_service.dart';
++import '../../services/reminder_service.dart';
+ import '../widgets/bio_logo.dart';
+ import 'account_page.dart';
+ import 'dashboard_page.dart';
+@@ -72,6 +73,7 @@ class AppShell extends StatefulWidget {
+       }
+     }
+ 
++    await ReminderService.instance.cancelAll(); // hentikan pengingat akun ini
+     await sync.clearLocal(); // akun lain tidak mewarisi progres perangkat ini
+     await AuthService.logout();
+     await users.clear();
+@@ -108,6 +110,7 @@ class _AppShellState extends State<AppShell> {
+       context.read<UserController>().load();
+       context.read<TopicController>().ensureLoaded();
+       ProgressSyncService.instance.start(); // sinkronkan progres dengan akun
++      ReminderService.instance.start(); // jadwalkan pengingat belajar harian
+     });
+   }
+ 
