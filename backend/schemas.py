@@ -149,7 +149,10 @@ class LeaderboardEntry(BaseModel):
     rank: int
     user_id: int
     nama: str
-    total_score: int
+    email: Optional[str] = None
+    avatar_index: int = 0
+    total_score: int = 0
+    quizzes_done: int = 0
 
 
 # ==========================================

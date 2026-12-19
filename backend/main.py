@@ -622,28 +622,57 @@ def my_scores(
     tags=["leaderboard"],
 )
 def get_leaderboard(
-    db: Session = Depends(get_session), limit: int = Query(50, ge=1, le=200)
+    period: str = Query("all"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_session),
 ):
     total = func.coalesce(func.sum(models.UserScore.skor), 0)
+    quizzes = func.count(models.UserScore.id)
+
     rows = (
-        db.query(models.User.id, models.User.nama, total.label("total_score"))
+        db.query(
+            models.User.id,
+            models.User.nama,
+            models.User.avatar_index,
+            total.label("total_score"),
+            quizzes.label("quizzes_done"),
+        )
         .outerjoin(models.UserScore, models.User.id == models.UserScore.user_id)
         .filter(models.User.is_active.is_(True))
-        .group_by(models.User.id, models.User.nama)
+        .group_by(models.User.id, models.User.nama, models.User.avatar_index)
         .order_by(total.desc(), models.User.id.asc())
         .limit(limit)
         .all()
     )
-    # Email sengaja TIDAK ikut dikirim: endpoint ini publik.
+
     return [
         schemas.LeaderboardEntry(
             rank=index,
             user_id=row.id,
             nama=row.nama,
+            avatar_index=int(row.avatar_index or 0),
             total_score=int(row.total_score or 0),
+            quizzes_done=int(row.quizzes_done or 0),
         )
         for index, row in enumerate(rows, start=1)
     ]
+
+
+@app.get(
+    "/api/v1/leaderboard/me",
+    response_model=Optional[schemas.LeaderboardEntry],
+    tags=["leaderboard"],
+)
+def get_my_leaderboard(
+    period: str = Query("all"),
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_session),
+):
+    entries = get_leaderboard(period=period, limit=200, db=db)
+    for entry in entries:
+        if entry.user_id == current_user.id:
+            return entry
+    return None
 
 app.include_router(progress_api.build_router(get_session, get_current_user))
 reset_limiter = RateLimiter(limit=5, window_seconds=300)
