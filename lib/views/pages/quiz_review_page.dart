@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/quiz_question.dart';
+import '../../theme/bio_theme.dart';
 
 /// Satu soal yang sudah dijawab (urutan pilihan = urutan yang tampil ke pengguna).
 class AnsweredQuestion {
@@ -13,8 +14,8 @@ class AnsweredQuestion {
 
   String get selectedText =>
       (selectedIndex >= 0 && selectedIndex < question.answers.length)
-          ? question.answers[selectedIndex]
-          : '';
+      ? question.answers[selectedIndex]
+      : '';
 }
 
 /// Daftar soal yang salah: jawabanmu, jawaban yang benar, dan penjelasannya.
@@ -34,7 +35,7 @@ class QuizReviewPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0FDF4),
+      backgroundColor: context.bg(Color(0xFFF0FDF4)),
       appBar: AppBar(
         backgroundColor: _green,
         foregroundColor: Colors.white,
@@ -50,19 +51,22 @@ class QuizReviewPage extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF8E1),
+                  color: context.bg(Color(0xFFFFF8E1)),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.lightbulb_outline_rounded, color: Color(0xFFB7791F)),
+                    Icon(
+                      Icons.lightbulb_outline_rounded,
+                      color: context.fg(Color(0xFFB7791F)),
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         '${items.length} jawaban perlu diperbaiki. '
                         'Pelajari jawaban yang benar lalu coba quiz lagi.',
-                        style: const TextStyle(
-                          color: Color(0xFF7A5A12),
+                        style: TextStyle(
+                          color: context.fg(Color(0xFF7A5A12)),
                           fontSize: 13.5,
                           height: 1.4,
                         ),
@@ -83,9 +87,14 @@ class QuizReviewPage extends StatelessWidget {
                   style: FilledButton.styleFrom(
                     backgroundColor: _green,
                     padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                  child: const Text('Selesai', style: TextStyle(fontWeight: FontWeight.w800)),
+                  child: const Text(
+                    'Selesai',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
                 ),
               ),
             ],
@@ -109,17 +118,17 @@ class _ReviewCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.bg(Colors.white),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE4EFE7)),
+        border: Border.all(color: context.line(Color(0xFFE4EFE7))),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Soal $number',
-            style: const TextStyle(
-              color: Colors.black45,
+            style: TextStyle(
+              color: context.fg(Colors.black45),
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
             ),
@@ -127,8 +136,8 @@ class _ReviewCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             q.question,
-            style: const TextStyle(
-              color: QuizReviewPage._dark,
+            style: TextStyle(
+              color: context.fg(QuizReviewPage._dark),
               fontSize: 16,
               height: 1.45,
               fontWeight: FontWeight.w700,
@@ -136,6 +145,7 @@ class _ReviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _line(
+            context,
             icon: Icons.cancel_rounded,
             color: const Color(0xFFDC2626),
             background: const Color(0xFFFEF2F2),
@@ -144,6 +154,7 @@ class _ReviewCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _line(
+            context,
             icon: Icons.check_circle_rounded,
             color: const Color(0xFF16A34A),
             background: const Color(0xFFF0FDF4),
@@ -152,10 +163,10 @@ class _ReviewCard extends StatelessWidget {
           ),
           if (q.hasExplanation) ...[
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Penjelasan',
               style: TextStyle(
-                color: QuizReviewPage._green,
+                color: context.fg(QuizReviewPage._green),
                 fontWeight: FontWeight.w800,
                 fontSize: 13.5,
               ),
@@ -163,7 +174,11 @@ class _ReviewCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               q.explanation!.trim(),
-              style: const TextStyle(color: Color(0xFF3B4A41), fontSize: 14, height: 1.55),
+              style: TextStyle(
+                color: context.fg(Color(0xFF3B4A41)),
+                fontSize: 14,
+                height: 1.55,
+              ),
             ),
           ],
         ],
@@ -171,7 +186,8 @@ class _ReviewCard extends StatelessWidget {
     );
   }
 
-  Widget _line({
+  Widget _line(
+    BuildContext context, {
     required IconData icon,
     required Color color,
     required Color background,
@@ -182,7 +198,7 @@ class _ReviewCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: background,
+        color: context.bg(background),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.45)),
       ),
@@ -197,7 +213,11 @@ class _ReviewCard extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: TextStyle(color: color, fontSize: 11.5, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    color: context.fg(color),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(text, style: const TextStyle(fontSize: 14, height: 1.4)),

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,6 +54,60 @@ class PathProgressController {
   static Future<void> reload() async {
     final prefs = await SharedPreferences.getInstance();
     _load(_decode(prefs.getString(_key)));
+    _stageCounts
+      ..clear()
+      ..addAll(_decodeCounts(prefs.getString(_countsKey)));
+  }
+
+  // ---------------------------------------------------- persen progres topik
+  static const String _countsKey = 'bioverse_path_stage_counts';
+
+  /// Jumlah tahap tiap topik. Diisi saat Jalur Belajar dibuka (angka pastinya
+  /// bergantung pada jumlah soal); sebelum itu dipakai perkiraan dari materi.
+  static final Map<String, int> _stageCounts = {};
+
+  static Future<void> rememberStageCount(String title, int count) async {
+    if (_stageCounts[title] == count) return;
+    _stageCounts[title] = count;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_countsKey, jsonEncode(_stageCounts));
+    changes.value++;
+  }
+
+  static int stageCount(BiologyTopic topic) =>
+      _stageCounts[topic.title] ??
+      (_stageCounts[topic.title] = math.max(
+        1,
+        math.min(LearningPath.maxStages, LearningPath.unitsFor(topic).length),
+      ));
+
+  /// Progres topik 0.0 - 1.0. Tiap tahap punya 2 langkah: materi dibaca dan
+  /// kuis lulus, jadi selesai Materi 1 + Kuis 1 dari 2 tahap = 50%.
+  static double fraction(BiologyTopic topic) {
+    final title = topic.title;
+    if (isTopicDone(title)) return 1;
+    final stages = stageCount(topic);
+    final read = readStages(title).where((s) => s < stages).length;
+    final passed = results(title)
+        .entries
+        .where((e) =>
+            e.key < stages && LearningPath.isPassed(e.value.score, e.value.total))
+        .length;
+    return ((read + passed) / (stages * 2)).clamp(0.0, 1.0);
+  }
+
+  static Map<String, int> _decodeCounts(String? raw) {
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final v = jsonDecode(raw);
+      if (v is! Map) return {};
+      return {
+        for (final e in v.entries)
+          if (e.value is num) e.key.toString(): (e.value as num).toInt(),
+      };
+    } catch (_) {
+      return {};
+    }
   }
 
   // --------------------------------------------------------------- baca

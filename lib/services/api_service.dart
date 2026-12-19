@@ -109,6 +109,7 @@ class ApiService {
         question: item['question']?.toString() ?? '',
         answers: answers,
         correctAnswer: (item['correct_answer'] as num?)?.toInt() ?? 0,
+        explanation: item['explanation']?.toString(),
       );
     }).toList();
   }

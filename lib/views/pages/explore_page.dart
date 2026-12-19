@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../controllers/last_page_controller.dart';
 import '../../controllers/topic_controller.dart';
 import '../../models/biology_topic.dart';
 import '../widgets/bio_logo.dart';
 import '../widgets/motion.dart';
 import '../widgets/topic_icon.dart';
+import 'learning_path_page.dart';
 import '../../theme/bio_theme.dart';
+import '../../controllers/path_progress_controller.dart';
 
 /// Daftar semua materi. Dipakai sebagai tab "Materi" (embedded) maupun
 /// halaman biasa (dengan tombol kembali).
@@ -178,7 +179,10 @@ class _ExplorePageState extends State<ExplorePage> {
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => LastPageController.openTopic(context, topic),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => LearningPathPage(topic: topic),),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(
@@ -214,6 +218,24 @@ class _ExplorePageState extends State<ExplorePage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(fontSize: 12, color: context.fg(Colors.black54)),
+                          ),
+                          ValueListenableBuilder<int>(
+                            valueListenable: PathProgressController.changes,
+                            builder: (context, _, _) {
+                              final p = PathProgressController.fraction(topic);
+                              if (p <= 0) return const SizedBox.shrink();
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: LinearProgressIndicator(
+                                  value: p,
+                                  minHeight: 4,
+                                  borderRadius: BorderRadius.circular(4),
+                                  color: context.fg(primaryColor),
+                                  backgroundColor:
+                                      context.bg(const Color(0xFFE8F5EC)),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),

@@ -7,11 +7,13 @@ import 'controllers/bookmark_controller.dart';
 import 'controllers/display_controller.dart';
 import 'controllers/learning_stats_controller.dart';
 import 'controllers/last_page_controller.dart';
+import 'controllers/path_progress_controller.dart';
 import 'controllers/progress_controller.dart';
 import 'controllers/reading_controller.dart';
 import 'controllers/topic_controller.dart';
 import 'controllers/user_controller.dart';
 import 'services/auth_service.dart';
+import 'services/progress_sync_service.dart';
 import 'theme/bio_theme.dart';
 import 'views/pages/app_shell.dart';
 import 'views/pages/home_page.dart';
@@ -27,11 +29,15 @@ Future<void> main() async {
     BookmarkController.init(),
     DisplayController.init(),
     ReadingController.init(),
+    PathProgressController.init(),
     LastPageController.load(),
   ]);
 
   // Token valid & belum kedaluwarsa -> langsung ke aplikasi, selain itu landing.
   final loggedIn = await AuthService.isLoggedIn();
+
+  // Sinkron progres (materi, kuis, XP) ke akun. Aman dipanggil berulang.
+  if (loggedIn) ProgressSyncService.instance.start();
 
   runApp(
     MultiProvider(

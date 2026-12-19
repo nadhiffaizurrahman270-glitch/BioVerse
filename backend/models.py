@@ -78,4 +78,5 @@ class Question(Base):
     pertanyaan = Column(Text, nullable=False)
     pilihan = Column(JSONB, nullable=False)
     jawaban_benar = Column(Integer, nullable=False)
+    penjelasan = Column(Text, nullable=True)
     created_at = Column(DateTime, default=utcnow)

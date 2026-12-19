@@ -158,7 +158,7 @@ class AuthService {
           await GoogleSignIn.instance.authenticate();
       final String? idToken = googleUser.authentication.idToken;
       if (idToken == null) return 'Gagal mendapatkan token Google.';
-      return loginWithGoogleIdToken(idToken);
+      return await loginWithGoogleIdToken(idToken);
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
         return 'Login Google dibatalkan.';

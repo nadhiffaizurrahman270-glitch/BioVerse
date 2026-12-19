@@ -1,0 +1,242 @@
+[
+  {
+    "id": 1,
+    "penjelasan": "Mitokondria adalah tempat respirasi seluler (siklus Krebs dan fosforilasi oksidatif), sehingga disebut pusat pembangkit energi sel yang menghasilkan sebagian besar ATP."
+  },
+  {
+    "id": 2,
+    "penjelasan": "Sintesis protein (translasi) berlangsung di ribosom. Ribosom membaca kodon pada mRNA dan merangkai asam amino sesuai urutannya."
+  },
+  {
+    "id": 3,
+    "penjelasan": "Badan Golgi memodifikasi, memilah, dan mengemas protein ke dalam vesikel, lalu mengirimnya keluar sel (sekresi) atau ke organel lain."
+  },
+  {
+    "id": 4,
+    "penjelasan": "Sel eukariotik memiliki inti sel sejati yang dibungkus membran inti, beserta organel bermembran. Pada sel prokariotik DNA hanya berada di daerah nukleoid tanpa selubung membran."
+  },
+  {
+    "id": 5,
+    "penjelasan": "Lisosom berisi enzim hidrolitik yang mencerna makromolekul, organel rusak, dan partikel asing di dalam sel (pencernaan intraseluler)."
+  },
+  {
+    "id": 6,
+    "penjelasan": "Dinding sel tumbuhan tersusun terutama dari selulosa. Serat selulosa yang kuat membuat dinding sel kaku dan menjaga bentuk sel."
+  },
+  {
+    "id": 7,
+    "penjelasan": "Vakuola sentral berisi cairan sel (getah sel). Organel ini menyimpan air dan cadangan makanan serta menjaga tekanan turgor agar jaringan tumbuhan tetap tegak."
+  },
+  {
+    "id": 8,
+    "penjelasan": "Klorofil adalah pigmen hijau di dalam kloroplas yang menyerap energi cahaya, terutama cahaya merah dan biru, untuk fotosintesis."
+  },
+  {
+    "id": 9,
+    "penjelasan": "Plasmodesmata adalah saluran sempit yang menembus dinding sel tumbuhan dan menghubungkan sitoplasma sel-sel yang bersebelahan, sehingga zat dapat berpindah antarsel."
+  },
+  {
+    "id": 10,
+    "penjelasan": "Totipotensi adalah kemampuan sel tumbuhan untuk berkembang menjadi individu utuh. Karena itu kultur jaringan bisa memperbanyak tanaman dari satu sel atau potongan jaringan."
+  },
+  {
+    "id": 11,
+    "penjelasan": "Pada metafase kromosom berjajar di bidang ekuator (lempeng metafase) dengan benang spindel melekat pada sentromernya."
+  },
+  {
+    "id": 12,
+    "penjelasan": "Meiosis menghasilkan empat sel anak haploid (n) yang masing-masing berbeda secara genetik, dari satu sel induk diploid (2n)."
+  },
+  {
+    "id": 13,
+    "penjelasan": "Pindah silang (crossing over) terjadi pada profase I meiosis, ketika kromosom homolog berpasangan dan bertukar segmen kromatid. Inilah sumber variasi genetik."
+  },
+  {
+    "id": 14,
+    "penjelasan": "Mitosis menghasilkan dua sel anak yang identik dengan sel induk. Proses ini dipakai untuk pertumbuhan, penggantian sel, dan regenerasi jaringan."
+  },
+  {
+    "id": 15,
+    "penjelasan": "Kromatid saudara berpisah menuju kutub yang berlawanan pada anafase (anafase mitosis, atau anafase II pada meiosis)."
+  },
+  {
+    "id": 16,
+    "penjelasan": "Pasangan basa pada DNA adalah adenin dengan timin (A-T, dua ikatan hidrogen) dan guanin dengan sitosin (G-C, tiga ikatan hidrogen)."
+  },
+  {
+    "id": 17,
+    "penjelasan": "Transkripsi adalah penyalinan kode genetik dari untai cetakan DNA menjadi mRNA, dibantu enzim RNA polimerase di dalam nukleus."
+  },
+  {
+    "id": 18,
+    "penjelasan": "Helikase membuka pilinan DNA rantai ganda dengan memutus ikatan hidrogen antarbasa, sehingga kedua untai bisa menjadi cetakan replikasi."
+  },
+  {
+    "id": 19,
+    "penjelasan": "Translasi (penerjemahan kodon mRNA menjadi rantai asam amino) berlangsung di ribosom, baik yang bebas di sitoplasma maupun yang menempel di retikulum endoplasma kasar."
+  },
+  {
+    "id": 20,
+    "penjelasan": "Pada replikasi semikonservatif, setiap molekul DNA baru terdiri atas satu untai lama (cetakan) dan satu untai baru. Model ini dibuktikan oleh Meselson dan Stahl."
+  },
+  {
+    "id": 21,
+    "penjelasan": "Hukum I Mendel disebut hukum segregasi: pasangan alel memisah secara bebas saat pembentukan gamet, sehingga setiap gamet hanya membawa satu alel."
+  },
+  {
+    "id": 22,
+    "penjelasan": "Pada persilangan monohibrid dominansi penuh, F2 memiliki rasio fenotipe 3 : 1, yaitu tiga dominan berbanding satu resesif."
+  },
+  {
+    "id": 23,
+    "penjelasan": "Persilangan dihibrid heterozigot (BbKk x BbKk) menghasilkan rasio fenotipe F2 9 : 3 : 3 : 1."
+  },
+  {
+    "id": 24,
+    "penjelasan": "Individu homozigot resesif memiliki dua alel resesif yang sama, ditulis dengan dua huruf kecil, misalnya aa, bb, atau kk."
+  },
+  {
+    "id": 25,
+    "penjelasan": "Mendel memakai tanaman kacang ercis (kapri, Pisum sativum) karena siklus hidupnya singkat, sifatnya mudah diamati, dan bisa diserbuk silang maupun sendiri."
+  },
+  {
+    "id": 26,
+    "penjelasan": "RNA pemandu (guide RNA atau gRNA) memiliki urutan komplementer dengan DNA target, sehingga mengarahkan Cas9 ke lokasi yang tepat."
+  },
+  {
+    "id": 27,
+    "penjelasan": "Cas9 berperan sebagai gunting molekuler, yaitu enzim nuklease yang memotong kedua untai DNA pada lokasi yang ditunjuk RNA pemandu."
+  },
+  {
+    "id": 28,
+    "penjelasan": "CRISPR-Cas9 berasal dari sistem pertahanan bakteri (dan arkea) terhadap virus bakteriofag. Bakteri menyimpan potongan DNA virus untuk mengenali dan memotongnya jika menyerang lagi."
+  },
+  {
+    "id": 29,
+    "penjelasan": "Salah satu aplikasi medis utamanya adalah pengobatan penyakit darah genetik seperti anemia sel sabit dan beta-talasemia, dengan menyunting gen pada sel punca darah pasien."
+  },
+  {
+    "id": 30,
+    "penjelasan": "Penyisipan gen baru memakai cetakan DNA memanfaatkan perbaikan terarah homologi (Homology-Directed Repair/HDR), berbeda dengan NHEJ yang memperbaiki potongan tanpa cetakan dan rawan kesalahan."
+  },
+  {
+    "id": 31,
+    "penjelasan": "Menurut aturan 10%, hanya sekitar 10% energi yang diteruskan ke tingkat trofik berikutnya. Dari 10.000 kkal produsen, konsumen primer menerima 1.000 kkal, lalu konsumen sekunder menerima 100 kkal."
+  },
+  {
+    "id": 32,
+    "penjelasan": "Rhizobium hidup bersimbiosis di bintil akar tanaman polong (kacang-kacangan) dan mengubah nitrogen udara (N2) menjadi bentuk yang dapat dipakai tumbuhan, yaitu amonia."
+  },
+  {
+    "id": 33,
+    "penjelasan": "Sumber energi utama bagi sebagian besar ekosistem adalah cahaya matahari. Produsen mengubahnya menjadi energi kimia lewat fotosintesis."
+  },
+  {
+    "id": 34,
+    "penjelasan": "Denitrifikasi adalah proses bakteri pengurai (denitrifikasi) mengubah nitrat (NO3-) menjadi gas nitrogen (N2) yang dilepas ke atmosfer."
+  },
+  {
+    "id": 35,
+    "penjelasan": "Energi mengalir satu arah (dari matahari ke produsen sampai konsumen) dan sebagian hilang sebagai panas. Materi seperti karbon dan nitrogen berdaur ulang dan dipakai berulang kali."
+  },
+  {
+    "id": 36,
+    "penjelasan": "Hubungan jamur mikoriza dan akar tanaman adalah mutualisme. Jamur membantu menyerap air dan mineral, sedangkan tanaman memberi hasil fotosintesis."
+  },
+  {
+    "id": 37,
+    "penjelasan": "Suksesi primer terjadi pada lahan yang belum memiliki tanah, misalnya batuan hasil letusan gunung berapi, dan dimulai dari organisme perintis seperti lumut kerak."
+  },
+  {
+    "id": 38,
+    "penjelasan": "Relung ekologi (niche) adalah peran dan posisi suatu spesies dalam habitatnya, termasuk makanannya, tempat hidupnya, dan interaksinya dengan spesies lain."
+  },
+  {
+    "id": 39,
+    "penjelasan": "Anggrek epifit menumpang pada batang pohon tanpa merugikan atau menguntungkan pohon. Interaksi ini disebut komensalisme (satu pihak untung, pihak lain tidak terpengaruh)."
+  },
+  {
+    "id": 40,
+    "penjelasan": "Pengurai (dekomposer) seperti bakteri dan jamur menguraikan sisa makhluk hidup mati menjadi unsur hara anorganik yang dapat dipakai lagi oleh produsen."
+  },
+  {
+    "id": 41,
+    "penjelasan": "Ventrikel kiri (bilik kiri) memompa darah kaya oksigen ke seluruh tubuh melalui aorta."
+  },
+  {
+    "id": 42,
+    "penjelasan": "Arteri pulmonalis membawa darah kaya karbon dioksida dari ventrikel kanan ke paru-paru. Ini pengecualian karena arteri umumnya membawa darah kaya oksigen."
+  },
+  {
+    "id": 43,
+    "penjelasan": "Trombosit (keping darah) menggumpal di tempat luka dan memicu pembekuan darah untuk menghentikan perdarahan."
+  },
+  {
+    "id": 44,
+    "penjelasan": "Ventrikel kiri harus memompa darah ke seluruh tubuh dengan tekanan tinggi, sedangkan ventrikel kanan hanya ke paru-paru yang dekat dengan tekanan lebih rendah. Karena itu dinding ventrikel kiri lebih tebal dan berotot."
+  },
+  {
+    "id": 45,
+    "penjelasan": "Hemoglobin di dalam eritrosit mengikat oksigen di paru-paru dan membawanya ke seluruh jaringan."
+  },
+  {
+    "id": 46,
+    "penjelasan": "Pertukaran gas terjadi secara difusi di alveolus, kantong udara kecil berdinding tipis yang dikelilingi kapiler darah."
+  },
+  {
+    "id": 47,
+    "penjelasan": "Saat inspirasi pernapasan perut, diafragma berkontraksi dan mendatar. Rongga dada membesar, tekanan udara di dalamnya turun, dan udara masuk ke paru-paru."
+  },
+  {
+    "id": 48,
+    "penjelasan": "Trakea (batang tenggorokan) dilengkapi cincin tulang rawan berbentuk huruf C agar saluran tetap terbuka saat udara lewat."
+  },
+  {
+    "id": 49,
+    "penjelasan": "Sebagian besar karbon dioksida (sekitar 70%) diangkut dalam darah sebagai ion bikarbonat (HCO3-), hasil reaksi CO2 dengan air yang dibantu enzim karbonat anhidrase."
+  },
+  {
+    "id": 50,
+    "penjelasan": "Pleura adalah selaput tipis rangkap yang membungkus paru-paru. Cairan di antara kedua lapisannya mengurangi gesekan saat paru mengembang dan mengempis."
+  },
+  {
+    "id": 51,
+    "penjelasan": "Kapsid adalah selubung protein yang melindungi materi genetik (DNA atau RNA) di dalam partikel virus."
+  },
+  {
+    "id": 52,
+    "penjelasan": "Pada siklus lisogenik, materi genetik virus menyisip ke kromosom sel inang dan ikut diperbanyak saat sel membelah, tanpa langsung menghancurkan inang."
+  },
+  {
+    "id": 53,
+    "penjelasan": "Virus adalah parasit intraseluler obligat karena tidak punya ribosom dan perangkat metabolisme sendiri, sehingga hanya bisa bereplikasi di dalam sel inang yang hidup."
+  },
+  {
+    "id": 54,
+    "penjelasan": "Lisis adalah tahap akhir siklus litik: sel inang pecah dan melepaskan virus-virus baru yang siap menginfeksi sel lain."
+  },
+  {
+    "id": 55,
+    "penjelasan": "Satu partikel virus hanya memiliki satu jenis asam nukleat, yaitu DNA atau RNA, tidak keduanya sekaligus."
+  },
+  {
+    "id": 56,
+    "penjelasan": "Limfosit B yang teraktivasi berdiferensiasi menjadi sel plasma, yaitu sel yang menghasilkan antibodi dalam jumlah besar."
+  },
+  {
+    "id": 57,
+    "penjelasan": "Sel T sitotoksik (sel T pembunuh, CD8+) mengenali sel tubuh yang terinfeksi virus dan menghancurkannya secara langsung."
+  },
+  {
+    "id": 58,
+    "penjelasan": "Pertahanan pertama sistem imun bawaan berupa penghalang fisik dan kimia, seperti kulit, selaput lendir, silia, air mata, dan asam lambung, yang mencegah patogen masuk."
+  },
+  {
+    "id": 59,
+    "penjelasan": "Vaksin memperkenalkan antigen yang dilemahkan atau dimatikan sehingga tubuh membentuk antibodi dan sel memori tanpa jatuh sakit. Saat terpapar patogen asli, respons imun menjadi lebih cepat."
+  },
+  {
+    "id": 60,
+    "penjelasan": "Makrofag adalah fagosit besar yang menelan patogen, lalu mempresentasikan antigennya ke sel T sehingga respons imun adaptif dimulai."
+  }
+]

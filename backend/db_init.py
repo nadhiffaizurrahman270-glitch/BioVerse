@@ -32,6 +32,9 @@ def _run_postgres_migrations(conn) -> None:
         "ALTER TABLE user_scores ADD COLUMN IF NOT EXISTS "
         "kategori_quiz VARCHAR(100)"
     ))
+    conn.execute(text(
+        "ALTER TABLE questions ADD COLUMN IF NOT EXISTS penjelasan TEXT"
+    ))
 
     # Tabel `materi` yang dibuat lewat seed_materi.sql versi lama tidak punya
     # created_at sehingga SELECT dari API gagal ("column does not exist").

@@ -8,12 +8,14 @@ import '../../models/question_bank.dart';
 import '../../models/quiz_question.dart';
 import '../../services/api_service.dart';
 import '../widgets/bio_logo.dart';
+import '../widgets/display_settings.dart';
 import '../widgets/motion.dart';
 import '../widgets/topic_icon.dart';
 import 'login_page.dart';
 import 'stage_quiz_page.dart';
 import 'stage_reader_page.dart';
 import 'topic_detail_page.dart';
+import '../../theme/bio_theme.dart';
 
 /// Jalur belajar sebuah topik:
 /// Materi 1 -> Quiz 1 -> Materi 2 -> Quiz 2 -> ... -> Topik tuntas.
@@ -25,6 +27,7 @@ class LearningPathPage extends StatefulWidget {
     this.isGuest = false,
     this.restoreStage,
     this.restoreQuiz = false,
+    this.resumeStage,
   });
 
   final BiologyTopic topic;
@@ -32,6 +35,9 @@ class LearningPathPage extends StatefulWidget {
   // dipakai pas restore: tahap & kuis yang terakhir kebuka
   final int? restoreStage;
   final bool restoreQuiz;
+
+  /// Langsung buka materi tahap ini (dari kartu "Lanjutkan membaca").
+  final int? resumeStage;
 
   @override
   State<LearningPathPage> createState() => _LearningPathPageState();
@@ -70,12 +76,21 @@ class _LearningPathPageState extends State<LearningPathPage> {
     _restoreStep();
   }
 
-  // abis refresh, buka lagi tahap / kuis yang terakhir kebuka
+  // Membuka tahap otomatis: dari kartu "Lanjutkan membaca" di Beranda
+  // (resumeStage), atau setelah refresh halaman (restoreStage / restoreQuiz).
   void _restoreStep() {
-    final stage = widget.restoreStage;
     final path = _path;
-    if (stage == null || path == null || stage >= path.stages.length) return;
-    final quiz = widget.restoreQuiz && path.stages[stage].hasQuiz;
+    if (path == null) return;
+    PathProgressController.rememberStageCount(
+      widget.topic.title,
+      path.stages.length,
+    );
+
+    final stage = widget.resumeStage ?? widget.restoreStage;
+    if (stage == null || stage < 0 || stage >= path.stages.length) return;
+    final quiz = widget.resumeStage == null &&
+        widget.restoreQuiz &&
+        path.stages[stage].hasQuiz;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (quiz) {
@@ -164,12 +179,19 @@ class _LearningPathPageState extends State<LearningPathPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0FDF4),
+      backgroundColor: context.bg(Color(0xFFF0FDF4)),
       appBar: AppBar(
         backgroundColor: _green,
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(widget.topic.title),
+        actions: [
+          IconButton(
+            tooltip: 'Tampilan',
+            icon: const Icon(Icons.text_fields_rounded),
+            onPressed: () => showDisplaySettings(context),
+          ),
+        ],
       ),
       body: _loading || _path == null
           ? const BioLoadingView(label: 'Menyiapkan jalur belajar...')
@@ -272,14 +294,14 @@ class _LearningPathPageState extends State<LearningPathPage> {
               ),
             ],
             const SizedBox(height: 18),
-            const Text(
+            Text(
               'Jalur Belajar',
-              style: TextStyle(color: _dark, fontSize: 20, fontWeight: FontWeight.w900),
+              style: TextStyle(color: context.fg(_dark), fontSize: 20, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 2),
-            const Text(
+            Text(
               'Selesaikan quiz tiap tahap untuk membuka materi berikutnya.',
-              style: TextStyle(color: Color(0xFF68766D), fontSize: 13),
+              style: TextStyle(color: context.fg(Color(0xFF68766D)), fontSize: 13),
             ),
             const SizedBox(height: 14),
             for (var i = 0; i < items.length; i++)
@@ -303,7 +325,7 @@ class _LearningPathPageState extends State<LearningPathPage> {
               icon: const Icon(Icons.article_outlined),
               label: const Text('Baca materi lengkap (bebas)'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: _green,
+                foregroundColor: context.fg(_green),
                 side: const BorderSide(color: _green),
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -401,7 +423,7 @@ class _Header extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: value,
                 minHeight: 8,
-                backgroundColor: Colors.white.withValues(alpha: 0.2),
+                backgroundColor: context.bg(Colors.white.withValues(alpha: 0.2)),
                 color: const Color(0xFFB4F25A),
               ),
             ),
@@ -449,17 +471,17 @@ class _GuestBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF8E1),
+        color: context.bg(Color(0xFFFFF8E1)),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline_rounded, color: Color(0xFFB7791F), size: 20),
+          Icon(Icons.info_outline_rounded, color: context.fg(Color(0xFFB7791F)), size: 20),
           const SizedBox(width: 8),
-          const Expanded(
+          Expanded(
             child: Text(
               'Progresmu hanya tersimpan di perangkat ini. Masuk agar tersimpan di akun.',
-              style: TextStyle(fontSize: 12.5, height: 1.35, color: Color(0xFF7A5A12)),
+              style: TextStyle(fontSize: 12.5, height: 1.35, color: context.fg(Color(0xFF7A5A12))),
             ),
           ),
           TextButton(onPressed: onSignIn, child: const Text('Masuk')),
@@ -514,15 +536,15 @@ class _TimelineItem extends StatelessWidget {
                   height: 38,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: circleColor,
-                    border: Border.all(color: borderColor, width: 2.2),
+                    color: context.bg(circleColor),
+                    border: Border.all(color: context.line(borderColor), width: 2.2),
                   ),
                   child: Icon(
                     done ? Icons.check_rounded : (locked ? Icons.lock_rounded : icon),
                     size: 20,
                     color: done
                         ? Colors.white
-                        : (locked ? Colors.black38 : accent),
+                        : (locked ? context.fg(Colors.black38) : context.fg(accent)),
                   ),
                 ),
                 if (!isLast)
@@ -531,7 +553,7 @@ class _TimelineItem extends StatelessWidget {
                       width: 3,
                       margin: const EdgeInsets.symmetric(vertical: 2),
                       decoration: BoxDecoration(
-                        color: done ? const Color(0xFF16A34A) : const Color(0xFFDCE6DF),
+                        color: done ? const Color(0xFF16A34A) : context.bg(Color(0xFFDCE6DF)),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -547,7 +569,7 @@ class _TimelineItem extends StatelessWidget {
                 pressScale: 0.98,
                 hoverLift: 2,
                 child: Material(
-                  color: locked ? const Color(0xFFF5F7F5) : Colors.white,
+                  color: locked ? context.bg(Color(0xFFF5F7F5)) : context.bg(Colors.white),
                   borderRadius: BorderRadius.circular(16),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
@@ -559,7 +581,7 @@ class _TimelineItem extends StatelessWidget {
                         border: Border.all(
                           color: state == NodeState.available
                               ? accent.withValues(alpha: 0.6)
-                              : const Color(0xFFE3ECE5),
+                              : context.line(Color(0xFFE3ECE5)),
                           width: state == NodeState.available ? 1.6 : 1,
                         ),
                       ),
@@ -574,7 +596,7 @@ class _TimelineItem extends StatelessWidget {
                                   style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 15,
-                                    color: locked ? Colors.black45 : const Color(0xFF12372A),
+                                    color: locked ? context.fg(Colors.black45) : context.fg(Color(0xFF12372A)),
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -583,7 +605,7 @@ class _TimelineItem extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 12,
                                     height: 1.4,
-                                    color: locked ? Colors.black38 : const Color(0xFF68766D),
+                                    color: locked ? context.fg(Colors.black38) : context.fg(Color(0xFF68766D)),
                                   ),
                                 ),
                               ],
@@ -615,7 +637,7 @@ class _StateChip extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (state) {
       case NodeState.done:
-        return const Icon(Icons.replay_rounded, color: Color(0xFF16A34A), size: 20);
+        return Icon(Icons.replay_rounded, color: context.fg(Color(0xFF16A34A)), size: 20);
       case NodeState.available:
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

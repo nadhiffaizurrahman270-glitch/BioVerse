@@ -13,7 +13,6 @@ class AboutPage extends StatefulWidget {
 
 class _AboutPageState extends State<AboutPage> {
 
-  static const Color primaryColor = Color(0xFF166534);
   static const Color darkColor = Color(0xFF12372A);
   static const Color backgroundColor = Color(0xFFF0FDF4);
   static const List<Map<String, String>> teamMembers = [

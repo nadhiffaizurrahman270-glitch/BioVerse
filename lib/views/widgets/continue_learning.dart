@@ -128,7 +128,7 @@ class _ContinueLearningState extends State<ContinueLearning> {
         MaterialPageRoute(
           builder: (_) => mark != null && stage == null
               ? TopicDetailPage(topic: topic, showQuiz: false)
-              : LearningPathPage(topic: topic),
+              : LearningPathPage(topic: topic, resumeStage: stage),
         ),
       );
     }

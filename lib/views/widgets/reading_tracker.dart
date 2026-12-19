@@ -64,7 +64,10 @@ mixin ReadingTracker<T extends StatefulWidget> on State<T> {
     final mark = ReadingController.get(readingKey);
     final end = _materialEnd();
     _tracking = true;
-    if (mark == null || !mark.inProgress || end == null || end <= 0) return;
+    _save(); // catat bahwa materi ini sudah dimulai
+    if (mark == null ||
+        mark.finished ||
+        mark.progress < ReadingController.startedAt || end == null || end <= 0) return;
 
     readScroll.jumpTo(
       (end * mark.progress).clamp(0.0, readScroll.position.maxScrollExtent),

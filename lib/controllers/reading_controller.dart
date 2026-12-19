@@ -12,7 +12,7 @@ class ReadingMark {
 
   int get percent => (progress * 100).floor();
   bool get finished => progress >= ReadingController.finishedAt;
-  bool get inProgress => progress >= ReadingController.startedAt && !finished;
+  bool get inProgress => !finished;
 }
 
 /// Penanda "lanjutkan membaca" per materi. Tersimpan di perangkat.
@@ -58,6 +58,22 @@ class ReadingController {
     changes.value++;
   }
 
+  static const String _stageSeparator = '::tahap:';
+
+  /// Kunci penanda untuk materi satu tahap di Jalur Belajar.
+  static String stageKey(String topicTitle, int stageIndex) =>
+      '$topicTitle$_stageSeparator$stageIndex';
+
+  /// Kebalikan [stageKey]; `stage` null berarti halaman materi lengkap.
+  static ({String title, int? stage}) parseKey(String key) {
+    final at = key.lastIndexOf(_stageSeparator);
+    if (at < 0) return (title: key, stage: null);
+    return (
+      title: key.substring(0, at),
+      stage: int.tryParse(key.substring(at + _stageSeparator.length)),
+    );
+  }
+
   static ReadingMark? get(String topicTitle) => _marks[topicTitle];
 
   /// Judul materi yang belum selesai dibaca, yang terakhir dibuka lebih dulu.
@@ -72,8 +88,6 @@ class ReadingController {
     await init();
     final old = _marks[topicTitle]?.progress ?? 0;
     final next = progress.clamp(0.0, 1.0);
-    if (next < startedAt && old < startedAt) return;
-
     _marks[topicTitle] = ReadingMark(
       progress: next > old ? next : old,
       updatedAt: DateTime.now(),

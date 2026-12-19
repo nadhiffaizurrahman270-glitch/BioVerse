@@ -4,6 +4,8 @@ import '../../controllers/path_progress_controller.dart';
 import '../../models/biology_topic.dart';
 import '../../models/learning_path.dart';
 import '../../models/quiz_question.dart';
+import '../../theme/bio_theme.dart';
+import 'quiz_review_page.dart';
 
 /// Ke mana pengguna pergi setelah menutup kuis tahap.
 enum QuizExit { backToHub, nextStage, rereadMateri }
@@ -41,7 +43,16 @@ class _StageQuizPageState extends State<StageQuizPage> {
   StageSubmitResult? _result;
 
   PathStage get _stage => widget.path.stages[widget.stageIndex];
-  List<QuizQuestion> get _questions => _stage.questions;
+
+  // Urutan pilihan diacak tiap kuis dimulai (soal "Semua benar" dkk. tidak).
+  late List<QuizQuestion> _questions = _shuffleAll();
+
+  /// Jawaban yang sudah dipilih pada percobaan ini, untuk halaman tinjau.
+  final List<AnsweredQuestion> _answers = [];
+
+  List<QuizQuestion> _shuffleAll() => [
+    for (final q in _stage.questions) q.shuffled(),
+  ];
   bool get _isLastStage => widget.stageIndex == widget.path.stages.length - 1;
 
   /// Jumlah soal yang SUDAH dijawab. Soal yang sedang tampil belum dihitung.
@@ -60,7 +71,9 @@ class _StageQuizPageState extends State<StageQuizPage> {
     if (_selected == -1 || _answered) return;
     setState(() {
       _answered = true;
-      if (_questions[_current].isCorrectAnswer(_selected)) _score++;
+      final q = _questions[_current];
+      _answers.add(AnsweredQuestion(question: q, selectedIndex: _selected));
+      if (q.isCorrectAnswer(_selected)) _score++;
     });
   }
 
@@ -101,6 +114,8 @@ class _StageQuizPageState extends State<StageQuizPage> {
       _score = 0;
       _answered = false;
       _result = null;
+      _answers.clear();
+      _questions = _shuffleAll();
     });
   }
 
@@ -109,7 +124,7 @@ class _StageQuizPageState extends State<StageQuizPage> {
     final total = widget.path.stages.length;
 
     return Scaffold(
-      backgroundColor: _light,
+      backgroundColor: context.bg(_light),
       appBar: AppBar(
         backgroundColor: _green,
         foregroundColor: Colors.white,
@@ -125,17 +140,17 @@ class _StageQuizPageState extends State<StageQuizPage> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.bg(Colors.white),
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFE4EFE7)),
+                  border: Border.all(color: context.line(Color(0xFFE4EFE7))),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       widget.topic.title,
-                      style: const TextStyle(
-                        color: Color(0xFF68766D),
+                      style: TextStyle(
+                        color: context.fg(Color(0xFF68766D)),
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -149,12 +164,15 @@ class _StageQuizPageState extends State<StageQuizPage> {
                         value: value,
                         minHeight: 8,
                         borderRadius: BorderRadius.circular(8),
-                        backgroundColor: const Color(0xFFE6EEE8),
-                        color: _green,
+                        backgroundColor: context.bg(Color(0xFFE6EEE8)),
+                        color: context.fg(_green),
                       ),
                     ),
                     const SizedBox(height: 18),
-                    if (_result != null) _buildResult(_result!) else ..._buildQuestion(),
+                    if (_result != null)
+                      _buildResult(_result!)
+                    else
+                      ..._buildQuestion(),
                   ],
                 ),
               ),
@@ -173,8 +191,8 @@ class _StageQuizPageState extends State<StageQuizPage> {
     return [
       Text(
         'Soal ${_current + 1} dari ${_questions.length}',
-        style: const TextStyle(
-          color: Colors.black54,
+        style: TextStyle(
+          color: context.fg(Colors.black54),
           fontSize: 13,
           fontWeight: FontWeight.w600,
         ),
@@ -182,8 +200,8 @@ class _StageQuizPageState extends State<StageQuizPage> {
       const SizedBox(height: 12),
       Text(
         q.question,
-        style: const TextStyle(
-          color: _dark,
+        style: TextStyle(
+          color: context.fg(_dark),
           fontSize: 17,
           height: 1.5,
           fontWeight: FontWeight.w700,
@@ -191,6 +209,7 @@ class _StageQuizPageState extends State<StageQuizPage> {
       ),
       const SizedBox(height: 14),
       for (var i = 0; i < q.answers.length; i++) _answerOption(q, i),
+      if (_answered && q.hasExplanation) _explanationBox(q),
       const SizedBox(height: 8),
       SizedBox(
         width: double.infinity,
@@ -201,16 +220,21 @@ class _StageQuizPageState extends State<StageQuizPage> {
           style: ElevatedButton.styleFrom(
             backgroundColor: _green,
             foregroundColor: Colors.white,
-            disabledBackgroundColor: const Color(0xFFE5EAE6),
-            disabledForegroundColor: Colors.black38,
+            disabledBackgroundColor: context.bg(const Color(0xFFE5EAE6)),
+            disabledForegroundColor: context.fg(Colors.black38),
             padding: const EdgeInsets.symmetric(vertical: 15),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
           child: _submitting
               ? const SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
                 )
               : Text(
                   _answered
@@ -221,6 +245,40 @@ class _StageQuizPageState extends State<StageQuizPage> {
         ),
       ),
     ];
+  }
+
+  Widget _explanationBox(QuizQuestion q) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: context.bg(const Color(0xFFFFF8E1)),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Penjelasan',
+            style: TextStyle(
+              color: context.fg(const Color(0xFF7A5A12)),
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            q.explanation!.trim(),
+            style: TextStyle(
+              color: context.fg(const Color(0xFF405247)),
+              fontSize: 13.5,
+              height: 1.5,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _answerOption(QuizQuestion q, int index) {
@@ -253,9 +311,9 @@ class _StageQuizPageState extends State<StageQuizPage> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
-            color: background,
+            color: context.bg(background),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: border, width: 1.5),
+            border: Border.all(color: context.line(border), width: 1.5),
           ),
           child: Row(
             children: [
@@ -265,12 +323,14 @@ class _StageQuizPageState extends State<StageQuizPage> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isSelected ? _green : const Color(0xFFF1F5F2),
+                  color: isSelected ? _green : context.bg(Color(0xFFF1F5F2)),
                 ),
                 child: Text(
                   String.fromCharCode(65 + index),
                   style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.black54,
+                    color: isSelected
+                        ? Colors.white
+                        : context.fg(Colors.black54),
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -280,17 +340,25 @@ class _StageQuizPageState extends State<StageQuizPage> {
                 child: Text(
                   q.answers[index],
                   style: TextStyle(
-                    color: text,
+                    color: context.fg(text),
                     fontSize: 14,
                     height: 1.4,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                    fontWeight: isSelected
+                        ? FontWeight.w600
+                        : FontWeight.normal,
                   ),
                 ),
               ),
               if (_answered && isCorrect)
-                const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A)),
+                Icon(
+                  Icons.check_circle_rounded,
+                  color: context.fg(Color(0xFF16A34A)),
+                ),
               if (_answered && isSelected && !isCorrect)
-                const Icon(Icons.cancel_rounded, color: Color(0xFFDC2626)),
+                Icon(
+                  Icons.cancel_rounded,
+                  color: context.fg(Color(0xFFDC2626)),
+                ),
             ],
           ),
         ),
@@ -308,23 +376,33 @@ class _StageQuizPageState extends State<StageQuizPage> {
     return Column(
       children: [
         Icon(
-          r.passed ? Icons.emoji_events_rounded : Icons.sentiment_neutral_rounded,
-          color: r.passed ? const Color(0xFFF59E0B) : Colors.black45,
+          r.passed
+              ? Icons.emoji_events_rounded
+              : Icons.sentiment_neutral_rounded,
+          color: r.passed
+              ? context.fg(Color(0xFFF59E0B))
+              : context.fg(Colors.black45),
           size: 58,
         ),
         const SizedBox(height: 10),
         Text(
           r.topicCompleted
               ? 'Topik Tuntas! \u{1F389}'
-              : (r.passed ? 'Lulus Tahap ${widget.stageIndex + 1}!' : 'Belum lulus'),
+              : (r.passed
+                    ? 'Lulus Tahap ${widget.stageIndex + 1}!'
+                    : 'Belum lulus'),
           textAlign: TextAlign.center,
-          style: const TextStyle(color: _dark, fontSize: 22, fontWeight: FontWeight.w900),
+          style: TextStyle(
+            color: context.fg(_dark),
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+          ),
         ),
         const SizedBox(height: 6),
         Text(
           'Skor kamu: $_score dari $total ($percent%)',
-          style: const TextStyle(
-            color: Color(0xFF405247),
+          style: TextStyle(
+            color: context.fg(Color(0xFF405247)),
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -335,7 +413,11 @@ class _StageQuizPageState extends State<StageQuizPage> {
             'Butuh minimal ${(LearningPath.passPercent * 100).round()}% untuk lanjut. '
             'Baca materinya lagi lalu coba kembali.',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54, fontSize: 13.5, height: 1.4),
+            style: TextStyle(
+              color: context.fg(Colors.black54),
+              fontSize: 13.5,
+              height: 1.4,
+            ),
           ),
         ],
         if (r.stageXp) _xpChip('+$stageXpAmount XP tahap ini'),
@@ -359,22 +441,62 @@ class _StageQuizPageState extends State<StageQuizPage> {
             Icons.menu_book_rounded,
             () => Navigator.pop(context, QuizExit.rereadMateri),
           ),
+        if (_answers.any((a) => !a.isCorrect)) ...[
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _openReview,
+              icon: const Icon(Icons.fact_check_outlined),
+              label: Text(
+                'Tinjau jawaban salah (${_answers.where((a) => !a.isCorrect).length})',
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: context.fg(_green),
+                side: const BorderSide(color: _green),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 10),
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
             onPressed: _retry,
             icon: const Icon(Icons.refresh_rounded),
-            label: Text(r.passed ? 'Ulangi untuk skor lebih baik' : 'Ulangi Quiz'),
+            label: Text(
+              r.passed ? 'Ulangi untuk skor lebih baik' : 'Ulangi Quiz',
+            ),
             style: OutlinedButton.styleFrom(
-              foregroundColor: _green,
+              foregroundColor: context.fg(_green),
               side: const BorderSide(color: _green),
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
             ),
           ),
         ),
       ],
+    );
+  }
+
+  void _openReview() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => QuizReviewPage(
+          items: [
+            for (final a in _answers)
+              if (!a.isCorrect) a,
+          ],
+          title: 'Tinjau Quiz Tahap ${widget.stageIndex + 1}',
+        ),
+      ),
     );
   }
 
@@ -384,13 +506,13 @@ class _StageQuizPageState extends State<StageQuizPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF8E1),
+          color: context.bg(Color(0xFFFFF8E1)),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Text(
           label,
-          style: const TextStyle(
-            color: Color(0xFF7A5A12),
+          style: TextStyle(
+            color: context.fg(Color(0xFF7A5A12)),
             fontWeight: FontWeight.w800,
             fontSize: 13,
           ),
@@ -409,7 +531,9 @@ class _StageQuizPageState extends State<StageQuizPage> {
         style: FilledButton.styleFrom(
           backgroundColor: _green,
           padding: const EdgeInsets.symmetric(vertical: 15),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
     );

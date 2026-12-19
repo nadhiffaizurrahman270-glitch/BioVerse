@@ -8,9 +8,8 @@ import 'package:share_plus/share_plus.dart';
 import '../../controllers/bookmark_controller.dart';
 import '../../controllers/learning_stats_controller.dart';
 import '../../controllers/display_controller.dart';
-import '../../controllers/last_page_controller.dart';
+import '../../controllers/path_progress_controller.dart';
 import '../../controllers/progress_controller.dart';
-import '../../controllers/reading_controller.dart';
 import '../../controllers/topic_controller.dart';
 import '../../controllers/user_controller.dart';
 import '../../models/biology_topic.dart';
@@ -23,6 +22,8 @@ import 'app_shell.dart';
 import 'learning_path_page.dart';
 import '../../theme/bio_theme.dart';
 export '../widgets/bio_avatar.dart' show BioVerseAvatar;
+import '../widgets/compact_hero.dart';
+import '../widgets/continue_learning.dart';
 
 /// Tab "Beranda": sapaan, statistik belajar, dan daftar materi.
 class DashboardPage extends StatefulWidget {
@@ -85,7 +86,6 @@ class _DashboardPageState extends State<DashboardPage> {
                               SizedBox(height: compact ? 18 : 28),
                               Reveal(delay: const Duration(milliseconds: 90), child: _Stats(compact: compact)),
                               SizedBox(height: compact ? 22 : 34),
-                              const _ContinueReading(),
                               _TopicSections(width: width - hPad * 2),
                             ],
                           ),
@@ -100,101 +100,6 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
         ],
       ),
-    );
-  }
-}
-
-// ======================================================================
-// LANJUTKAN MEMBACA
-// ======================================================================
-class _ContinueReading extends StatelessWidget {
-  const _ContinueReading();
-
-  @override
-  Widget build(BuildContext context) {
-    final topics = context.watch<TopicController>().topics;
-
-    return ValueListenableBuilder<int>(
-      valueListenable: ReadingController.changes,
-      builder: (context, _, _) {
-        for (final key in ReadingController.unfinishedTitles()) {
-          final parts = key.split('|');
-          final title = parts.first;
-          final stage = parts.length > 1 ? int.tryParse(parts[1]) : null;
-          final matches = topics.where((t) => t.title == title);
-          if (matches.isEmpty) continue;
-          final topic = matches.first;
-          final mark = ReadingController.get(key)!;
-          final visual = topicVisual(topic);
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 22),
-            child: Material(
-              color: context.bg(Colors.white),
-              borderRadius: BorderRadius.circular(20),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => LastPageController.openTopic(
-                  context,
-                  topic,
-                  readMode: stage == null,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Icon(visual.icon,
-                          color: context.fg(visual.color), size: 34),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              stage == null
-                                  ? 'Lanjutkan membaca • ${mark.percent}%'
-                                  : 'Lanjutkan Materi ${stage + 1} • ${mark.percent}%',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: context.fg(DashboardPage.primaryColor),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              topic.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: context.fg(DashboardPage.darkColor),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            LinearProgressIndicator(
-                              value: mark.progress,
-                              minHeight: 6,
-                              borderRadius: BorderRadius.circular(6),
-                              color: context.fg(DashboardPage.primaryColor),
-                              backgroundColor:
-                                  context.bg(const Color(0xFFE8F5EC)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Icon(Icons.chevron_right_rounded,
-                          color: context.fg(DashboardPage.primaryColor)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-        return const SizedBox.shrink();
-      },
     );
   }
 }
@@ -297,6 +202,13 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) {
     final stacked = width < 900;
     final compact = width < 600;
+    if (compact) {
+      return CompactHero(
+        name: user.displayName,
+        avatarIndex: user.avatarIndex,
+        photoBytes: user.customPhoto,
+      );
+    }
 
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -745,17 +657,15 @@ class _TopicSections extends StatelessWidget {
     return AnimatedBuilder(
       animation: Listenable.merge([
         ProgressController.changes,
+        PathProgressController.changes,
         LearningStatsController.changes,
         BookmarkController.bookmarkedTopicTitles,
       ]),
       builder: (context, _) {
         final topics = controller.topics;
-        final inProgress = topics.where((t) {
-          return ProgressController.getProgress(t.title) != null &&
-              !LearningStatsController.isTopicCompleted(t.title);
-        }).toList();
         final completed = topics
-            .where((t) => LearningStatsController.isTopicCompleted(t.title))
+            .where((topic) =>
+                LearningStatsController.isTopicCompleted(topic.title))
             .toList();
 
         return Column(
@@ -766,12 +676,7 @@ class _TopicSections extends StatelessWidget {
               subtitle: 'Pick up where you left off and keep exploring.',
               compact: compact,
             )),
-            Reveal(child: _TopicGrid(
-              topics: inProgress,
-              width: width,
-              emptyTitle: 'Belum ada materi yang sedang dipelajari',
-              emptyMessage: 'Mulai satu topik dan progresmu akan muncul di sini.',
-            )),
+            const ContinueLearning(),
             SizedBox(height: compact ? 28 : 40),
             Reveal(child: _SectionHeader(
               title: 'Recommended Topics',
@@ -997,7 +902,7 @@ class _TopicCardState extends State<_TopicCard> {
   @override
   Widget build(BuildContext context) {
     final topic = widget.topic;
-    final progress = ProgressController.getProgress(topic.title);
+    final progress = PathProgressController.fraction(topic);
     final saved = BookmarkController.isBookmarked(topic.title);
     final compact = widget.compact;
     final visual = topicVisual(topic);
@@ -1025,12 +930,12 @@ class _TopicCardState extends State<_TopicCard> {
       ),
     ];
 
-    final progressBar = progress == null
+    final progressBar = progress <= 0
         ? null
         : ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
-              value: progress.percentage.clamp(0.0, 1.0),
+              value: progress,
               minHeight: 5,
               backgroundColor: Colors.grey.shade200,
               valueColor: const AlwaysStoppedAnimation<Color>(DashboardPage.primaryColor),

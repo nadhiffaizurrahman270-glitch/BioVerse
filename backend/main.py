@@ -31,6 +31,7 @@ import models
 import schemas
 from database import engine, get_db
 from db_init import init_db
+import password_reset_api
 
 load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
@@ -454,21 +455,6 @@ def google_login(
         raise HTTPException(status_code=403, detail="Akun dinonaktifkan")
     return _token_response(user)
 
-
-@app.post("/api/v1/auth/reset-password", tags=["auth"])
-def reset_password(req: schemas.PasswordResetRequest, request: Request):
-    """Belum tersedia: backend belum punya layanan pengiriman email (SMTP).
-
-    Endpoint ini ada agar aplikasi menampilkan pesan yang jujur, bukan error
-    404 yang menyesatkan ("Akun tidak ditemukan").
-    """
-    _enforce_rate_limit(auth_limiter, request)
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Reset password lewat email belum diaktifkan. Hubungi admin BioVerse.",
-    )
-
-
 # ==========================================
 # PROFIL PENGGUNA
 # ==========================================
@@ -583,6 +569,7 @@ def get_materi_questions(materi_id: int, db: Session = Depends(get_session)):
             "question": r.pertanyaan,
             "answers": r.pilihan,
             "correct_answer": r.jawaban_benar,
+            "explanation": r.penjelasan,
         }
         for r in rows
     ]
@@ -659,6 +646,16 @@ def get_leaderboard(
     ]
 
 app.include_router(progress_api.build_router(get_session, get_current_user))
+reset_limiter = RateLimiter(limit=5, window_seconds=300)
+app.include_router(
+    password_reset_api.build_router(
+        get_session,
+        _find_user_by_email,
+        get_password_hash,
+        lambda req: _enforce_rate_limit(reset_limiter, req),
+        SECRET_KEY,
+    )
+)
 
 # ==========================================
 # BIOBOT AI TUTOR (Gemini)

@@ -6,6 +6,7 @@ import '../../controllers/topic_controller.dart';
 import '../../controllers/user_controller.dart';
 import '../../screens/ai_tutor_screen.dart';
 import '../../services/auth_service.dart';
+import '../../services/progress_sync_service.dart';
 import '../widgets/bio_logo.dart';
 import 'account_page.dart';
 import 'dashboard_page.dart';
@@ -40,6 +41,10 @@ class AppShell extends StatefulWidget {
   static Future<void> logout(BuildContext context) async {
     final navigator = Navigator.of(context);
     final users = context.read<UserController>();
+    // Simpan perubahan terakhir ke akun, lalu kosongkan data di perangkat ini
+    // supaya akun lain tidak mewarisinya. Jika gagal tersimpan, data dibiarkan.
+    final synced = await ProgressSyncService.instance.flushAndStop();
+    if (synced) await ProgressSyncService.instance.clearLocal();
     await AuthService.logout();
     await users.clear();
     // hapus penanda halaman terakhir biar akun berikutnya nggak kebawa
@@ -72,6 +77,8 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    // Mulai sinkron progres ke akun (penting tepat setelah login).
+    ProgressSyncService.instance.start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       context.read<UserController>().load();
