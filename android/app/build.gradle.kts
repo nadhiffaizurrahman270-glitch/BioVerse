@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.bioverse.flutter_projek_1"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
